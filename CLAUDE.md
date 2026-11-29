@@ -49,6 +49,7 @@ Kullanıcıyla ve commit/PR metinlerinde **Türkçe** yazın. Ayrıntılı davra
 ```sh
 node --test --test-concurrency=1 "tests/*.test.js" "tests/**/*.test.js"  # tam seri koşu (önerilen)
 node --test tests/project-policy.test.js                                  # tek dosya
+npm run test:browser      # gerçek tarayıcı duman testi (Chrome gerekir; `npm test` içinde değildir)
 npm run lint
 npm run typecheck
 npm run format:check      # düzeltmek için: npx prettier --write <dosya>
@@ -107,7 +108,10 @@ yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunlar
 - **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run`, `id-token: write` yalnız
   `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
   `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
-- **K23** Arayüz için gerçek tarayıcı testi — yeni geliştirme bağımlılığı **kullanıcı kararı**.
+- **K23** (yapıldı, 2026-11-29) Arayüz için gerçek tarayıcı duman testi: `playwright-core` (tam sürüm sabit, yalnız
+  geliştirme bağımlılığı, tarayıcı indirmez) + sistemdeki Chrome; `tests/browser/ui-smoke.browser.js`, `npm run test:browser`,
+  CI'da yalnız Ubuntu + Node 22 işinde. Tarayıcı yoksa yerelde atlanır, CI'da (`CI` tanımlıyken) başarısız olur;
+  yol için `LLM_BROWSER_PATH`. Kapsam yalnız duman akışı: yerleşim/görsel regresyon testi yok.
 - Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi (canlı çağrı yok); `gpt-6.1-sol` (yalnız üçüncü taraf
   kaynak), `grok-4.7` (resmî sayfalar çelişkili) ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —
   `scripts/check-catalog.js` anahtar ve onay ister. `deploy-acceptance.yml` systemd/Nginx ve NSSM/IIS servislerini
