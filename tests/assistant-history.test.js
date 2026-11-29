@@ -360,3 +360,198 @@ test('history storage cache is not corrupted by callers or failed updates and fo
   await fs.rm(filePath);
   assert.deepEqual(await store.read('s'), []);
 });
+
+// Sohbet başına dosya: dizin (`.assistant.enc`) yalnız kimlikleri tutar, her sohbet kendi şifreli dosyasındadır.
+async function sessionFiles(filePath) {
+  const directory = `${filePath}.sessions`;
+  const found = [];
+  const walk = async dir => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.name.endsWith('.enc')) found.push(full);
+    }
+  };
+  await walk(directory);
+  return found.sort();
+}
+
+test('history storage rewrites only the changed session file', async t => {
+  const { filePath, make } = await storageFixture(t);
+  const store = make();
+  await store.update('s', sessions => sessions.push({ id: 'a', title: 'bir' }, { id: 'b', title: 'iki' }));
+  await store.update('s', sessions => sessions.push({ id: 'c', title: 'üç' }));
+  const before = new Map();
+  for (const file of await sessionFiles(filePath)) before.set(path.basename(file), await fs.readFile(file));
+  assert.deepEqual([...before.keys()].sort(), ['a.enc', 'b.enc', 'c.enc']);
+  await store.update('s', sessions => {
+    sessions[1].title = 'iki-değişti';
+  });
+  for (const file of await sessionFiles(filePath)) {
+    const same = before.get(path.basename(file)).equals(await fs.readFile(file));
+    assert.equal(same, path.basename(file) !== 'b.enc', path.basename(file));
+  }
+  assert.deepEqual(
+    (await make().read('s')).map(s => s.title),
+    ['bir', 'iki-değişti', 'üç']
+  );
+});
+
+test('history index holds only ids and deleting a session removes its file', async t => {
+  const { filePath, make } = await storageFixture(t);
+  const key = Buffer.alloc(32, 7);
+  const store = make();
+  await store.update('s', sessions => sessions.push({ id: 'a', title: 'gizli başlık' }, { id: 'b' }));
+  const index = JSON.parse(decrypt(await fs.readFile(filePath, 'utf8'), key));
+  assert.equal(index.version, 2);
+  assert.deepEqual(index.scopes.s, ['a', 'b']);
+  assert.ok(!JSON.stringify(index).includes('gizli başlık'));
+  await store.update('s', sessions => {
+    sessions.splice(0, 1);
+  });
+  assert.deepEqual(
+    (await sessionFiles(filePath)).map(f => path.basename(f)),
+    ['b.enc']
+  );
+  assert.deepEqual(await make().read('s'), [{ id: 'b' }]);
+});
+
+test('history storage migrates the legacy single file on the first update and keeps a backup', async t => {
+  const { filePath, make } = await storageFixture(t);
+  const key = Buffer.alloc(32, 7);
+  const legacy = encrypt(
+    JSON.stringify({ version: 1, scopes: { s: [{ id: 'a', title: 'eski' }, { id: 'b' }], t: [{ id: 'c' }] } }),
+    key
+  );
+  await fs.writeFile(filePath, legacy);
+  const store = make();
+  assert.deepEqual(await store.read('s'), [{ id: 'a', title: 'eski' }, { id: 'b' }]);
+  await store.update('s', sessions => sessions.push({ id: 'd' }));
+  assert.equal(await fs.readFile(`${filePath}.v1.bak`, 'utf8'), legacy);
+  const fresh = make();
+  assert.deepEqual(await fresh.read('s'), [{ id: 'a', title: 'eski' }, { id: 'b' }, { id: 'd' }]);
+  assert.deepEqual(await fresh.read('t'), [{ id: 'c' }]);
+  assert.equal(JSON.parse(decrypt(await fs.readFile(filePath, 'utf8'), key)).version, 2);
+});
+
+test('one corrupt session file does not hide the others and is not dropped by later updates', async t => {
+  const { filePath, make } = await storageFixture(t);
+  const store = make();
+  await store.update('s', sessions => sessions.push({ id: 'a' }, { id: 'b' }, { id: 'c' }));
+  const [first] = await sessionFiles(filePath);
+  await fs.writeFile(first, 'bozuk şifreli içerik');
+  const other = make();
+  assert.deepEqual(
+    (await other.read('s')).map(s => s.id),
+    ['b', 'c']
+  );
+  await other.update('s', sessions => sessions.push({ id: 'd' }));
+  assert.ok((await sessionFiles(filePath)).includes(first), 'bozuk dosya silinmemeli');
+  assert.deepEqual(
+    (await make().read('s')).map(s => s.id),
+    ['b', 'c', 'd']
+  );
+});
+
+test('history storage rejects session ids that are not safe file names', async t => {
+  const { filePath, root, make } = await storageFixtureWithRoot(t);
+  const store = make();
+  for (const id of ['../escape', 'a/b', '', 'x'.repeat(81), undefined])
+    await assert.rejects(
+      store.update('s', sessions => sessions.push({ id })),
+      /id/i
+    );
+  assert.deepEqual(await sessionFiles(filePath), []);
+  assert.deepEqual(await fs.readdir(root), []);
+});
+
+async function storageFixtureWithRoot(t) {
+  const fixtureValue = await storageFixture(t);
+  return { ...fixtureValue, root: path.dirname(fixtureValue.filePath) };
+}
+
+test('updateOne creates, replaces and deletes a single session and keeps order and caches intact', async t => {
+  const { filePath, make } = await storageFixture(t);
+  const store = make();
+  const created = await store.updateOne('s', 'a', (current, count) => {
+    assert.equal(current, undefined);
+    assert.equal(count, 0);
+    return { next: { id: 'a', title: 'bir' }, result: { ok: 'a' } };
+  });
+  assert.deepEqual(created, { ok: 'a' });
+  await store.updateOne('s', 'b', () => ({ next: { id: 'b', title: 'iki' } }));
+  assert.deepEqual(
+    (await store.read('s')).map(s => s.id),
+    ['b', 'a']
+  );
+  const before = new Map();
+  for (const file of await sessionFiles(filePath)) before.set(path.basename(file), await fs.readFile(file));
+  await store.updateOne('s', 'a', (current, count) => {
+    assert.deepEqual(current, { id: 'a', title: 'bir' });
+    assert.equal(count, 2);
+    current.title = 'bir-değişti'; // kopya üzerinde çalışır; önbellek bozulmaz
+    return { next: current };
+  });
+  for (const file of await sessionFiles(filePath))
+    assert.equal(before.get(path.basename(file)).equals(await fs.readFile(file)), path.basename(file) === 'b.enc');
+  await assert.rejects(
+    store.updateOne('s', 'a', current => {
+      current.title = 'yarım';
+      throw new Error('mutate failed');
+    })
+  );
+  assert.deepEqual(await store.read('s'), [
+    { id: 'b', title: 'iki' },
+    { id: 'a', title: 'bir-değişti' }
+  ]);
+  await assert.rejects(
+    store.updateOne('s', 'c', () => ({ next: { id: 'başka' } })),
+    /id/i
+  );
+  await store.updateOne('s', 'b', () => ({ next: null }));
+  assert.deepEqual(
+    (await sessionFiles(filePath)).map(f => path.basename(f)),
+    ['a.enc']
+  );
+  assert.deepEqual(await make().read('s'), [{ id: 'a', title: 'bir-değişti' }]);
+});
+
+test('an index written by another instance invalidates the scope cache', async t => {
+  const { make } = await storageFixture(t);
+  const first = make();
+  const second = make();
+  await first.updateOne('s', 'a', () => ({ next: { id: 'a', title: 'bir' } }));
+  assert.deepEqual(await second.read('s'), [{ id: 'a', title: 'bir' }]);
+  await first.updateOne('s', 'a', () => ({ next: { id: 'a', title: 'yeni' } }));
+  assert.deepEqual(await second.read('s'), [{ id: 'a', title: 'yeni' }]);
+  await second.updateOne('s', 'b', () => ({ next: { id: 'b' } }));
+  assert.deepEqual(
+    (await first.read('s')).map(s => s.id),
+    ['b', 'a']
+  );
+});
+
+test('history API keeps working with a custom store that only implements read and update', async () => {
+  const { createAssistantHistory } = await import('../src/assistant/history.js');
+  const scopes = {};
+  const storage = {
+    read: async scope => structuredClone(scopes[scope] || []),
+    update: async (scope, mutate) => {
+      const sessions = structuredClone(scopes[scope] || []);
+      const result = mutate(sessions);
+      scopes[scope] = sessions;
+      return structuredClone(result);
+    }
+  };
+  const history = createAssistantHistory({ storage });
+  const call = (method, suffix = '', body) =>
+    history.handle({ method, path: '/assistant/sessions' + suffix, body, principal: admin });
+  const created = await call('POST', '', { title: 'Özel depo', mode: 'model' });
+  assert.equal(created.status, 201);
+  const updated = await call('PUT', '/' + created.body.id, { ...created.body, title: 'Güncel' });
+  assert.equal(updated.status, 200);
+  assert.equal((await call('PUT', '/' + created.body.id, { ...created.body, title: 'Eski' })).status, 409);
+  assert.equal((await call('GET', '')).body.sessions[0].title, 'Güncel');
+  assert.equal((await call('DELETE', '/' + created.body.id, { revision: updated.body.revision })).status, 200);
+  assert.deepEqual((await call('GET', '')).body.sessions, []);
+});

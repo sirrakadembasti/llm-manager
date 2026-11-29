@@ -64,7 +64,7 @@ Görevler geçici kaynak kopyasında hazırlanır; hedef dosyalar ayrı onayla d
 - [Tek kullanıcı kılavuzu](docs/KULLANICI_KILAVUZU.md): başlangıç, arayüz, entegrasyon, API, güvenlik, yedekleme, dağıtım ve geliştirme.
 - [Değişiklikler, doğrulanmış durum ve belge özetleri](docs/KULLANICI_KILAVUZU.md#geçmiş-ve-belge-özetleri).
 
-**Yedekleme:** `data/llm-profiles.json`, varsa `data/llm-profiles.json.assistant.enc`, `data/llm-profiles.json.tasks.enc` ve `data/llm-encryption.key` dosyalarını birlikte saklayın. Anahtar kaybolursa profiller, sohbet geçmişi ve görev kayıtları çözülemez. Özel profil yolu kullanılıyorsa geçmiş ve görev dosyaları `<profil-dosyası>.assistant.enc` ve `<profil-dosyası>.tasks.enc` konumundadır.
+**Yedekleme:** `data/llm-profiles.json`, varsa `data/llm-profiles.json.assistant.enc` (+ `.assistant.enc.sessions/` klasörü), `data/llm-profiles.json.tasks.enc` (+ `.tasks.enc.sessions/` klasörü) ve `data/llm-encryption.key` dosyalarını birlikte saklayın; klasörler dosyalarla aynı takımın parçasıdır (her sohbet/görev kaydı kendi dosyasındadır). Anahtar kaybolursa profiller, sohbet geçmişi ve görev kayıtları çözülemez. Özel profil yolu kullanılıyorsa geçmiş ve görev dosyaları `<profil-dosyası>.assistant.enc` ve `<profil-dosyası>.tasks.enc` konumundadır.
 
 Anahtar döndürme profil, sohbet geçmişi ve görev kayıtlarını birlikte yeniden şifreler. Önce sunucuyu durdurun; açık/env anahtarını güncelleyip yeniden başlatın. [Yedekleme ve kurtarma](docs/KULLANICI_KILAVUZU.md#yedekleme-ve-sorun-giderme).
 

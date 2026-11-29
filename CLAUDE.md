@@ -14,9 +14,10 @@ Kullanıcıyla ve commit/PR metinlerinde **Türkçe** yazın. Ayrıntılı davra
   `thinkingStyle`, `modelFamilies`; arama `modelFamily()` ile `src/providers.js`'te) — taşımalarda model adı düzenli
   ifadesi yoktur, `tests/catalog-capabilities.test.js` bunu denetler; `src/authLimit.js` Express ve Web (`fetch`)
   adaptörünün ortak hatalı giriş politikası; `src/runtime.js` sağlayıcı çağrısı, hata sınıflama, SSE ayrıştırma;
-  `src/profileStore.js` + `src/store/` şifreli profil ve yan dosyalar (`<profil-dosyası>.assistant.enc` sohbet geçmişi,
-  `<profil-dosyası>.tasks.enc` uygulanmış görevlerin geri alma kaydı); anahtar döndürme/yedek `src/setup.js` üç dosyayı
-  birlikte işler; `src/init/` kurulum sihirbazı; `src/project/{index,tasks,changes,files,policy,retrieval,...}.js`
+  `src/profileStore.js` + `src/store/` şifreli profil ve yan dosyalar (`<profil-dosyası>.assistant.enc` sohbet geçmişi
+  dizini, `<profil-dosyası>.tasks.enc` uygulanmış görevlerin geri alma kaydı dizini; ikisi de yalnız kapsam → kayıt kimlikleri
+  tutar, her sohbet/görev kaydı `<dizin dosyası>.sessions/<kapsam özeti>/<kimlik>.enc` dosyasındadır; dizin yazımın
+  tamamlanma noktasıdır); anahtar döndürme/yedek `src/setup.js` profil, iki dizin ve bütün kayıt dosyalarını birlikte işler; `src/init/` kurulum sihirbazı; `src/project/{index,tasks,changes,files,policy,retrieval,...}.js`
   Proje Asistanı (kaynaklı sohbet `stream: true` ile `meta` → `delta` → `done` akar).
 - İki HTTP adaptörü (`src/core.js` Web `fetch`, `src/index.js` Express): SSE serileştirmesi `src/sse.js`, kimlik kapısı
   (hatalı giriş sayacı, 401/429 içeriği) `src/authLimit.js` içinde ortaktır. CSRF, yönetici/sohbet yetkisi ve kota hâlâ iki
@@ -99,8 +100,9 @@ Ayrıntılı iş kalemleri yerel (takipsiz) `YOL_HARITASI.md` dosyasındadır (v
 şartnameleri, kullanıcı kararları); dosya yoksa bu liste ve `docs/KULLANICI_KILAVUZU.md` "Doğrulanmış durum ve açık işler"
 yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunların dışındaki küçük işler. **Açık:**
 
-- **K16** Sohbet geçmişi: okuma önbelleği eklendi (`src/store/assistantHistory.js`, mtime+boyut+inode; 13 MiB'de kayıt
-  ≈ 0,24 sn ölçüldü). Her kayıt hâlâ tüm dosyayı yeniden şifreler; kapsam başına dosya ayrı veri biçimi gerektirir, kullanıcı kararı.
+- **K16** Sohbet geçmişi: okuma önbelleği ve sohbet başına dosya düzeni eklendi (`src/store/assistantHistory.js`; sürüm 1
+  tek dosya ilk yazımda geçirilir, `.v1.bak` kalır). 50 × 200 KiB'de tek sohbet kaydı ≈ 190–240 ms → ≈ 47 ms ölçüldü; soğuk ilk
+  okuma ≈ 115 ms → ≈ 290–330 ms (50 dosya). Canlı çok süreçli yarış ve Windows dışı platformlar yalnız CI'da sınanır.
 - **K19** (kısmen yapıldı) SSE yazıcısı, kimlik kapısı ve `chatCompletion` ortak yardımcıları tekilleştirildi. Kalan:
   CSRF ve yetki ara katmanlarının ortaklaşması, iki adaptör arasındaki bilinen farkların (CSRF/sohbet kapalı sıralaması, 403
   ileti metni ve `code`) tek davranışa indirilmesi — davranış değişikliği olduğundan **kullanıcı kararı**.
