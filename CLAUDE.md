@@ -104,7 +104,9 @@ yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunlar
 - **K16** Sohbet geçmişi: okuma önbelleği ve sohbet başına dosya düzeni eklendi (`src/store/assistantHistory.js`; sürüm 1
   tek dosya ilk yazımda geçirilir, `.v1.bak` kalır). 50 × 200 KiB'de tek sohbet kaydı ≈ 190–240 ms → ≈ 47 ms ölçüldü; soğuk ilk
   okuma ≈ 115 ms → ≈ 290–330 ms (50 dosya). Canlı çok süreçli yarış ve Windows dışı platformlar yalnız CI'da sınanır.
-- **K20** npm yayını (yayın iş akışı, köken kanıtı) — **kullanıcı kararı**; kendiliğinden başlatılmaz.
+- **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run`, `id-token: write` yalnız
+  `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
+  `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
 - **K23** Arayüz için gerçek tarayıcı testi — yeni geliştirme bağımlılığı **kullanıcı kararı**.
 - Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi (canlı çağrı yok); `gpt-6.1-sol` (yalnız üçüncü taraf
   kaynak), `grok-4.7` (resmî sayfalar çelişkili) ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —

@@ -55,7 +55,7 @@ test('supply-chain threat separates current repository controls from planned pro
   assert.match(current, /npm ci[^\n]*package-lock\.json/);
   assert.match(current, /npm audit --omit=dev[^\n]*geliştirme bağımlılıklarını kapsamaz/);
   assert.match(current, /npm pack --dry-run/);
-  assert.match(current, /Yayın iş akışı yoktur/);
+  assert.match(current, /publish\.yml[^\n]*henüz çalıştırılmadı/);
   assert.match(current, /tam commit SHA[^\n]*contents: read/);
   assert.match(current, /npm audit signatures/);
   assert.match(current, /tests\/supply-chain\.test\.js[^\n]*sha512/);
