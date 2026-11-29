@@ -9,6 +9,7 @@ import { credentialEndpointProblem } from './credentialValidation.js';
 import { LLMError, ErrorCodes, isLLMError } from './errors.js';
 import { createRateLimiter } from './rateLimit.js';
 import { createAuthPolicy, authenticateRequest, denyRequest } from './authLimit.js';
+import { evaluateAccess } from './accessPolicy.js';
 import { sseFrame, sseErrorFrame } from './sse.js';
 import { createStructuredLogger, redact, sanitizeRequestId } from './logger.js';
 import {
@@ -1163,10 +1164,15 @@ export function createLLMManager({
         return deny(outcome.denied);
       }
       principal = outcome.principal;
-      const isChat = pathname === `${apiPath}/chat` && request.method === 'POST';
-      if (principal.isAdmin !== true && (!isChat || chatAccess === 'admin')) {
-        return deny({ status: 403, code: 'FORBIDDEN', error: 'Yönetici yetkisi gerekli.' });
-      }
+      const denial = evaluateAccess({
+        method: request.method,
+        path: isApi ? pathname.slice(apiPath.length) || '/' : pathname,
+        principal,
+        chatAccess,
+        requireCsrf,
+        csrf: request.headers.get(CSRF_HEADER)
+      });
+      if (denial) return deny(denial);
     }
     if (request.method === 'GET' && pathname === pagePath) {
       return new Response(cachedUi.html, {
@@ -1186,12 +1192,6 @@ export function createLLMManager({
       });
     }
     if (pathname === apiPath || pathname.startsWith(`${apiPath}/`)) {
-      if (requireCsrf && !SAFE_METHODS.includes(request.method) && request.headers.get(CSRF_HEADER) !== '1') {
-        return Response.json(
-          { error: 'İstek doğrulama başlığı eksik.', code: 'CSRF_REQUIRED', requestId },
-          { status: 403, headers: commonHeaders }
-        );
-      }
       const subPath = pathname.slice(apiPath.length) || '/';
       let body = null;
       if (!SAFE_METHODS.includes(request.method)) {

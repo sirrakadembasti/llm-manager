@@ -6,7 +6,7 @@ import { mountLLMManagement } from '../src/index.js';
 import { LLMError } from '../src/errors.js';
 
 // Adaptör eşdeğerliği (K19): Express ve Web (`fetch`) adaptörüne aynı istek tablosu gönderilir;
-// durum kodu, başlıklar ve gövde karşılaştırılır. Bilinen farklar ayrıca ve açıkça sabitlenir.
+// durum kodu, başlıklar ve gövde karşılaştırılır; kapı kararları src/accessPolicy.js içinde tektir.
 
 const ADMIN = 'Basic ' + Buffer.from('admin:parity-password').toString('base64');
 const WRONG = 'Basic ' + Buffer.from('admin:wrong-password').toString('base64');
@@ -106,17 +106,15 @@ test('adapters agree on chat token and chat access rules', async t => {
     'bearer chat'
   );
   assert.equal(chat.status, 200);
-  // Bilinen fark (K19 kararı: davranış korunur): sohbet jetonuyla yönetici yoluna gidildiğinde durum ve kod aynı
-  // (403 FORBIDDEN), ileti metni farklıdır.
-  const [expressDenied, webDenied] = await Promise.all(
-    (await send({ path: '/profiles', headers: bearer })).map(normalize)
+  const denied = await same(send({ path: '/profiles', headers: bearer }), 'chat token on an administrator route');
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.code, 'FORBIDDEN');
+  assert.equal(denied.body.error, 'Yalnız sohbet yetkisi var.');
+  const slash = await same(
+    send({ method: 'POST', path: '/chat/', headers: bearer, body: { prompt: 'x' } }),
+    'chat token with trailing slash'
   );
-  assert.equal(expressDenied.status, 403);
-  assert.equal(webDenied.status, 403);
-  assert.equal(expressDenied.body.code, 'FORBIDDEN');
-  assert.equal(webDenied.body.code, 'FORBIDDEN');
-  assert.equal(expressDenied.body.error, 'Yalnız sohbet yetkisi var.');
-  assert.equal(webDenied.body.error, 'Yönetici yetkisi gerekli.');
+  assert.equal(slash.status, 200);
   assert.equal(
     (
       await same(
@@ -127,16 +125,13 @@ test('adapters agree on chat token and chat access rules', async t => {
     400
   );
   const adminOnly = await pair(t, { chatAccess: 'admin' });
-  // Bilinen fark (K19 kararı: davranış korunur): yalnız yöneticiye açık sohbette Express yanıtı `code` taşımaz,
-  // Web adaptörü `FORBIDDEN` kodunu ekler.
-  const [expressAdminOnly, webAdminOnly] = await Promise.all(
-    (await adminOnly.send({ method: 'POST', path: '/chat', headers: bearer, body: { prompt: 'x' } })).map(normalize)
+  const adminOnlyDenied = await same(
+    adminOnly.send({ method: 'POST', path: '/chat', headers: bearer, body: { prompt: 'x' } }),
+    'administrator-only chat'
   );
-  assert.equal(expressAdminOnly.status, 403);
-  assert.equal(webAdminOnly.status, 403);
-  assert.equal(expressAdminOnly.body.code, undefined);
-  assert.equal(webAdminOnly.body.code, 'FORBIDDEN');
-  assert.equal(expressAdminOnly.body.error, webAdminOnly.body.error);
+  assert.equal(adminOnlyDenied.status, 403);
+  assert.equal(adminOnlyDenied.body.code, 'FORBIDDEN');
+  assert.equal(adminOnlyDenied.body.error, 'Yönetici yetkisi gerekli.');
   const closed = await pair(t, { chatAccess: false });
   assert.equal(
     (
@@ -154,7 +149,7 @@ test('adapters agree on chat token and chat access rules', async t => {
   );
 });
 
-test('adapters agree on CSRF and the known ordering difference is pinned', async t => {
+test('adapters agree on CSRF, including the order against a closed chat', async t => {
   const { send } = await pair(t);
   const withoutCsrf = await same(
     send({ method: 'POST', path: '/chat', headers: { Authorization: ADMIN }, body: { prompt: 'x' } }),
@@ -163,17 +158,20 @@ test('adapters agree on CSRF and the known ordering difference is pinned', async
   assert.equal(withoutCsrf.status, 403);
   assert.equal(withoutCsrf.body.code, 'CSRF_REQUIRED');
 
-  // Bilinen fark (K19 kararı: davranış korunur): sohbet kapalıyken Express CSRF'ye bakmadan 404 döner,
-  // Web adaptörü önce CSRF denetler.
+  // Sohbet kapalıyken de CSRF önce denetlenir; başlıklı istek 404 alır.
   const closed = await pair(t, { chatAccess: false });
-  const [express, web] = await closed.send({
-    method: 'POST',
-    path: '/chat',
-    headers: { Authorization: ADMIN },
-    body: { prompt: 'x' }
-  });
-  assert.equal(express.status, 404);
-  assert.equal(web.status, 403);
+  const closedWithoutCsrf = await same(
+    closed.send({ method: 'POST', path: '/chat', headers: { Authorization: ADMIN }, body: { prompt: 'x' } }),
+    'closed chat without CSRF header'
+  );
+  assert.equal(closedWithoutCsrf.status, 403);
+  assert.equal(closedWithoutCsrf.body.code, 'CSRF_REQUIRED');
+  const closedWithCsrf = await same(
+    closed.send({ method: 'POST', path: '/chat', headers: { Authorization: ADMIN, ...csrf }, body: { prompt: 'x' } }),
+    'closed chat with CSRF header'
+  );
+  assert.equal(closedWithCsrf.status, 404);
+  assert.equal(closedWithCsrf.body.code, 'CHAT_DISABLED');
 });
 
 test('adapters agree on quota and failed-login limits with Retry-After', async t => {

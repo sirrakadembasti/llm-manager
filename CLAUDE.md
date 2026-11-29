@@ -20,9 +20,10 @@ Kullanıcıyla ve commit/PR metinlerinde **Türkçe** yazın. Ayrıntılı davra
   tamamlanma noktasıdır); anahtar döndürme/yedek `src/setup.js` profil, iki dizin ve bütün kayıt dosyalarını birlikte işler; `src/init/` kurulum sihirbazı; `src/project/{index,tasks,changes,files,policy,retrieval,...}.js`
   Proje Asistanı (kaynaklı sohbet `stream: true` ile `meta` → `delta` → `done` akar).
 - İki HTTP adaptörü (`src/core.js` Web `fetch`, `src/index.js` Express): SSE serileştirmesi `src/sse.js`, kimlik kapısı
-  (hatalı giriş sayacı, 401/429 içeriği) `src/authLimit.js` içinde ortaktır. CSRF, yönetici/sohbet yetkisi ve kota hâlâ iki
-  adaptörde ayrı yazılıdır ve bilinen küçük farklar taşır (`tests/adapter-parity.test.js` sabitler). Birinde değişiklik
-  yapınca ötekini de güncelleyin; eşdeğerlik testine satır ekleyin.
+  (hatalı giriş sayacı, 401/429 içeriği) `src/authLimit.js`, yetki/CSRF/kapalı sohbet kararları (`evaluateAccess`)
+  `src/accessPolicy.js` içinde ortaktır; adaptörler yalnız yanıtı kendi biçimlerinde yazar. Gövde işleme ve sağlık ucu
+  adaptörlerde ayrı kalır. Kapı kuralı değişince `tests/access-policy.test.js` tablosuna ve `tests/adapter-parity.test.js`
+  eşdeğerlik testine satır ekleyin.
 - Bakım kapsamı (kullanıcı kararı, 2026-11-21): Gemini 3 altı, Claude 4.x ve altı, OpenAI o-serisi ve genel olarak
   **1 yılı aşmış veya sağlayıcıca kapatılmış modeller** için kural/öneri eklenmez; katalogda olmayan modele ek istek alanı
   gönderilmez (güvenli varsayılan). Yeni model ailesi `modelFamilies`'e belge teyidiyle eklenir.
@@ -103,9 +104,6 @@ yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunlar
 - **K16** Sohbet geçmişi: okuma önbelleği ve sohbet başına dosya düzeni eklendi (`src/store/assistantHistory.js`; sürüm 1
   tek dosya ilk yazımda geçirilir, `.v1.bak` kalır). 50 × 200 KiB'de tek sohbet kaydı ≈ 190–240 ms → ≈ 47 ms ölçüldü; soğuk ilk
   okuma ≈ 115 ms → ≈ 290–330 ms (50 dosya). Canlı çok süreçli yarış ve Windows dışı platformlar yalnız CI'da sınanır.
-- **K19** (kısmen yapıldı) SSE yazıcısı, kimlik kapısı ve `chatCompletion` ortak yardımcıları tekilleştirildi. Kalan:
-  CSRF ve yetki ara katmanlarının ortaklaşması, iki adaptör arasındaki bilinen farkların (CSRF/sohbet kapalı sıralaması, 403
-  ileti metni ve `code`) tek davranışa indirilmesi — davranış değişikliği olduğundan **kullanıcı kararı**.
 - **K20** npm yayını (yayın iş akışı, köken kanıtı) — **kullanıcı kararı**; kendiliğinden başlatılmaz.
 - **K23** Arayüz için gerçek tarayıcı testi — yeni geliştirme bağımlılığı **kullanıcı kararı**.
 - Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi (canlı çağrı yok); `gpt-6.1-sol` (yalnız üçüncü taraf
