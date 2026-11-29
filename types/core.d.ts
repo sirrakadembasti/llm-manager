@@ -312,6 +312,16 @@ export interface AssistantHistoryStorage {
   read(scope: string): AssistantSession[] | Promise<AssistantSession[]>;
   /** mutate aynı scope için atomik ve süreçler arası kilitli çalışmalıdır; hata yazıyı iptal eder. */
   update<T>(scope: string, mutate: (sessions: AssistantSession[]) => T): T | Promise<T>;
+  /**
+   * İsteğe bağlı: tek sohbete dokunan yazım. Sağlanmazsa `update` kullanılır. `mutateOne` `{ next, result }` döndürür:
+   * `next` yeni kayıt (kimliği `id` olmalı), `null` silme, `undefined` değişiklik yok; yeni kayıt başa eklenir.
+   * Varsayılan depo yalnız bu sohbetin dosyasını yeniden yazar.
+   */
+  updateOne?<T>(
+    scope: string,
+    id: string,
+    mutateOne: (current: AssistantSession | undefined, count: number) => { next?: AssistantSession | null; result: T }
+  ): T | Promise<T>;
 }
 
 export function createRateLimiter(options?: { capacity?: number; refillPerSec?: number; maxKeys?: number }): {

@@ -390,3 +390,83 @@ test('K21: dışa aktarım yedek parolası en az 12 karakter ister; kısa parola
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function sessionFilesOf(filePath) {
+  const directory = `${filePath}.assistant.enc.sessions`;
+  const found = [];
+  const walk = dir => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.enc')) found.push(full);
+    }
+  };
+  walk(directory);
+  return found.sort();
+}
+
+for (const failure of [null, 'corrupt-session']) {
+  test(`rotation re-encrypts every session file ${failure ? 'and stops on a corrupt one' : ''}`.trim(), async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-rotate-sessions-'));
+    const previous = process.env.LLM_CONFIG_ENCRYPTION_KEY;
+    t.after(() => {
+      if (previous === undefined) delete process.env.LLM_CONFIG_ENCRYPTION_KEY;
+      else process.env.LLM_CONFIG_ENCRYPTION_KEY = previous;
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+    const filePath = path.join(root, 'llm-profiles.json');
+    const keyPath = path.join(root, 'llm-encryption.key');
+    const oldKey = 'a'.repeat(64);
+    const newKey = 'b'.repeat(64);
+    const store = createLLMProfileStore({ filePath, encryptionKey: oldKey });
+    await store.assistantHistory.update('scope', sessions =>
+      sessions.push({ id: 'one', title: 'Birinci sohbet' }, { id: 'two', title: 'İkinci sohbet' })
+    );
+    const files = sessionFilesOf(filePath);
+    assert.equal(files.length, 2);
+    if (failure) fs.writeFileSync(files[0], 'bozuk şifreli içerik');
+    const originals = [`${filePath}.assistant.enc`, ...files].map(p => fs.readFileSync(p));
+    if (failure) {
+      assert.throws(() => rotateEncryptionKey({ filePath, keyPath, oldKey, newKey }));
+      [`${filePath}.assistant.enc`, ...files].forEach((p, i) => assert.deepEqual(fs.readFileSync(p), originals[i]));
+      assert.ok(!fs.readdirSync(root).some(p => p.endsWith('.tmp') || p.endsWith('.lock')));
+      return;
+    }
+    rotateEncryptionKey({ filePath, keyPath, oldKey, newKey });
+    for (const file of files) {
+      assert.throws(() => decrypt(fs.readFileSync(file, 'utf8'), parseEncryptionKey(oldKey)));
+      assert.ok(!fs.readFileSync(file, 'utf8').includes('Birinci sohbet'));
+      assert.deepEqual(fs.readFileSync(`${file}.bak`), originals[files.indexOf(file) + 1]);
+    }
+    const restarted = createLLMProfileStore({ filePath, encryptionKey: newKey });
+    assert.deepEqual(
+      (await restarted.assistantHistory.read('scope')).map(s => s.title),
+      ['Birinci sohbet', 'İkinci sohbet']
+    );
+  });
+}
+
+test('rotation also re-encrypts per-record task archive files', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-rotate-tasks-'));
+  const previous = process.env.LLM_CONFIG_ENCRYPTION_KEY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.LLM_CONFIG_ENCRYPTION_KEY;
+    else process.env.LLM_CONFIG_ENCRYPTION_KEY = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const filePath = path.join(root, 'llm-profiles.json');
+  const keyPath = path.join(root, 'llm-encryption.key');
+  const oldKey = 'a'.repeat(64);
+  const newKey = 'b'.repeat(64);
+  const store = createLLMProfileStore({ filePath, encryptionKey: oldKey });
+  await store.projectTasks.update('scope', records => records.push({ id: 'task-1', note: 'Görev içeriği' }));
+  const directory = `${filePath}.tasks.enc.sessions`;
+  const files = fs.readdirSync(directory, { recursive: true }).filter(name => String(name).endsWith('.enc'));
+  assert.equal(files.length, 1);
+  rotateEncryptionKey({ filePath, keyPath, oldKey, newKey });
+  const file = path.join(directory, String(files[0]));
+  assert.throws(() => decrypt(fs.readFileSync(file, 'utf8'), parseEncryptionKey(oldKey)));
+  const restarted = createLLMProfileStore({ filePath, encryptionKey: newKey });
+  assert.deepEqual(await restarted.projectTasks.read('scope'), [{ id: 'task-1', note: 'Görev içeriği' }]);
+});

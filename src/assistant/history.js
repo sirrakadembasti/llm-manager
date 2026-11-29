@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { projectError, projectPath } from '../project/policy.js';
+import { applySession } from '../store/assistantHistory.js';
 
 const invalid = () => projectError('ASSISTANT_INVALID', 'Sohbet kaydı biçimi veya boyut sınırları geçersiz.');
 function cleanRetrieval(value) {
@@ -187,22 +188,23 @@ export function createAssistantHistory({ storage, project }) {
         }
         if (!['POST', 'PUT', 'DELETE'].includes(method) || (method === 'POST' ? Boolean(id) : !id))
           return { status: 405, body: { error: 'Bu sohbet işlemi desteklenmiyor.' } };
-        const saved = await storage.update(scope, sessions => {
-          const index = sessions.findIndex(s => s.id === id);
+        const sessionId = id || crypto.randomUUID();
+        const writeOne = mutateOne =>
+          storage.updateOne
+            ? storage.updateOne(scope, sessionId, mutateOne)
+            : storage.update(scope, sessions => applySession(sessions, sessionId, mutateOne));
+        const saved = await writeOne((current, count) => {
           if (method !== 'POST') {
-            if (index < 0) throw projectError('ASSISTANT_NOT_FOUND', 'Sohbet bulunamadı.', 404);
-            if (body?.revision !== sessions[index].revision)
+            if (!current) throw projectError('ASSISTANT_NOT_FOUND', 'Sohbet bulunamadı.', 404);
+            if (body?.revision !== current.revision)
               throw projectError(
                 'ASSISTANT_CONFLICT',
                 'Sohbet başka bir sekmede değişti. Kayıtlı sohbeti yeniden açın; bu ekrandaki yanıtı önce dışa aktarabilirsiniz.',
                 409
               );
           }
-          if (method === 'DELETE') {
-            sessions.splice(index, 1);
-            return { deleted: true };
-          }
-          if (method === 'POST' && sessions.length >= 50)
+          if (method === 'DELETE') return { next: null, result: { deleted: true } };
+          if (method === 'POST' && count >= 50)
             throw projectError(
               'ASSISTANT_LIMIT',
               '50 sohbet sınırına ulaşıldı. Eski bir kaydı dışa aktarıp silin.',
@@ -211,14 +213,12 @@ export function createAssistantHistory({ storage, project }) {
           const now = new Date().toISOString();
           const next = {
             ...clean(body),
-            id: id || crypto.randomUUID(),
+            id: sessionId,
             revision: crypto.randomUUID(),
-            createdAt: index < 0 ? now : sessions[index].createdAt,
+            createdAt: current ? current.createdAt : now,
             updatedAt: now
           };
-          if (index < 0) sessions.unshift(next);
-          else sessions[index] = next;
-          return next;
+          return { next, result: next };
         });
         return { status: method === 'POST' ? 201 : 200, body: saved };
       } catch (error) {

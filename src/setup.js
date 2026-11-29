@@ -139,13 +139,30 @@ export function rotateEncryptionKey({
           const plainHistory = decrypt(originalHistory.toString('utf8'), oldKeyBytes);
           const history = JSON.parse(plainHistory);
           if (
-            history?.version !== 1 ||
+            (history?.version !== 1 && history?.version !== 2) ||
             !history.scopes ||
             typeof history.scopes !== 'object' ||
             Array.isArray(history.scopes)
           )
             throw new LLMError(ErrorCodes.STORE_CORRUPT, 'Geçersiz sohbet deposu.', { status: 400 });
           nextHistory = encrypt(plainHistory, newKeyBytes);
+        }
+        // Sohbet başına dosyalar (sürüm 2 dizini): artık dosyalar dahil hepsi çözülmeden hiçbir dosya değişmez.
+        const sessionFiles = [];
+        for (const file of [
+          ...listSessionFiles(`${historyPath}.sessions`),
+          ...listSessionFiles(`${tasksPath}.sessions`)
+        ]) {
+          const original = fs.readFileSync(file);
+          if (original.length > 64 * 1024 * 1024) throw new Error('History too large');
+          let plain;
+          try {
+            plain = decrypt(original.toString('utf8'), oldKeyBytes);
+            JSON.parse(plain);
+          } catch (cause) {
+            throw new LLMError(ErrorCodes.STORE_CORRUPT, 'Geçersiz sohbet kaydı dosyası.', { status: 400, cause });
+          }
+          sessionFiles.push({ file, original, next: encrypt(plain, newKeyBytes) });
         }
         // Uygulanmış görev kayıtları sohbet deposuyla aynı kapsamlı biçimdedir ({ version: 1, scopes }).
         let nextTasks;
@@ -154,7 +171,7 @@ export function rotateEncryptionKey({
           const plainTasks = decrypt(originalTasks.toString('utf8'), oldKeyBytes);
           const archive = JSON.parse(plainTasks);
           if (
-            archive?.version !== 1 ||
+            (archive?.version !== 1 && archive?.version !== 2) ||
             !archive.scopes ||
             typeof archive.scopes !== 'object' ||
             Array.isArray(archive.scopes)
@@ -186,6 +203,7 @@ export function rotateEncryptionKey({
         if (originalProfiles !== null) atomicWrite(`${filePath}.bak`, originalProfiles);
         if (originalHistory !== null) atomicWrite(`${historyPath}.bak`, originalHistory);
         if (originalTasks !== null) atomicWrite(`${tasksPath}.bak`, originalTasks);
+        for (const { file, original } of sessionFiles) atomicWrite(`${file}.bak`, original);
         const keyTemporary = `${keyPath}.${crypto.randomUUID()}.tmp`;
         const written = [];
         try {
@@ -196,6 +214,10 @@ export function rotateEncryptionKey({
           if (nextHistory !== undefined) {
             atomicWrite(historyPath, nextHistory);
             written.push([historyPath, originalHistory]);
+          }
+          for (const { file, original, next } of sessionFiles) {
+            atomicWrite(file, next);
+            written.push([file, original]);
           }
           if (nextTasks !== undefined) {
             atomicWrite(tasksPath, nextTasks);
@@ -444,6 +466,18 @@ export function importProfiles({
       totalCount: currentProfiles.length
     };
   });
+}
+
+// Sohbet başına şifreli dosyalar (`<kapsam özeti>/<kimlik>.enc`); `.bak` ve geçici dosyalar sayılmaz.
+function listSessionFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
+  const found = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) found.push(...listSessionFiles(full));
+    else if (entry.name.endsWith('.enc')) found.push(full);
+  }
+  return found.sort();
 }
 
 function atomicWrite(target, content) {
