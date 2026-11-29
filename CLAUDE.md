@@ -100,19 +100,20 @@ Kullanıcı onay verdiğinde:
 
 Ayrıntılı iş kalemleri yerel (takipsiz) `YOL_HARITASI.md` dosyasındadır (varsa önce onu okuyun: durum özeti, K16–K23
 şartnameleri, kullanıcı kararları); dosya yoksa bu liste ve `docs/KULLANICI_KILAVUZU.md` "Doğrulanmış durum ve açık işler"
-yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunların dışındaki küçük işler. **Açık:**
+yeterlidir. **Tamamlanan (2026-11-29 itibarıyla, PR 29–60):** K01–K19 ve K21–K23 ile bunların dışındaki küçük işler; K20'de
+yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden başlatılmaz; hepsi kullanıcı kararı ya da hazırlığı bekler.
+Yeni iş seçilirse CLAUDE.md "Git akışı"ndaki sırayla yürütülür ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup
+onay beklenir. **Açık:**
 
-- **K16** Sohbet geçmişi: okuma önbelleği ve sohbet başına dosya düzeni eklendi (`src/store/assistantHistory.js`; sürüm 1
-  tek dosya ilk yazımda geçirilir, `.v1.bak` kalır). 50 × 200 KiB'de tek sohbet kaydı ≈ 190–240 ms → ≈ 47 ms ölçüldü; soğuk ilk
-  okuma ≈ 115 ms → ≈ 290–330 ms (50 dosya). Canlı çok süreçli yarış ve Windows dışı platformlar yalnız CI'da sınanır.
 - **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run`, `id-token: write` yalnız
   `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
   `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
-- **K23** (yapıldı, 2026-11-29) Arayüz için gerçek tarayıcı duman testi: `playwright-core` (tam sürüm sabit, yalnız
-  geliştirme bağımlılığı, tarayıcı indirmez) + sistemdeki Chrome; `tests/browser/ui-smoke.browser.js`, `npm run test:browser`,
-  CI'da yalnız Ubuntu + Node 22 işinde. Tarayıcı yoksa yerelde atlanır, CI'da (`CI` tanımlıyken) başarısız olur;
-  yol için `LLM_BROWSER_PATH`. Kapsam yalnız duman akışı: yerleşim/görsel regresyon testi yok.
-- Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi (canlı çağrı yok); `gpt-6.1-sol` (yalnız üçüncü taraf
+- **Dependabot:** `dependabot/npm_and_yarn/eslint-10.15.0` dalı açık, değerlendirilmedi (`package.json` `overrides.minimatch`
+  notuna ve `tests/supply-chain.test.js` kurallarına bakarak ele alınır).
+- **Canlı Proje Asistanı/OpenCode:** 2026-11-29'da yalnız tek soru ve tek sentetik görev denendi; gerçek bir proje üzerinde
+  OpenCode `plan` modu ve daha büyük hedef denenmedi. Her canlı çağrı için kullanıcıdan ayrıca onay alınır (aşağıdaki notlar).
+- Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi; Google modelleri 2026-11-29'da canlı `models` listesiyle
+  doğrulandı (token harcamadı). `gpt-6.1-sol` (yalnız üçüncü taraf
   kaynak), `grok-4.7` (resmî sayfalar çelişkili) ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —
   `scripts/check-catalog.js` anahtar ve onay ister. `deploy-acceptance.yml` systemd/Nginx ve NSSM/IIS servislerini
   `LLM_TRUST_PROXY=1` ile çalıştırır (Docker işinde ters vekil yoktur, güven kapalı); kabulün sınadığı: hizmet bu ayarla
@@ -123,6 +124,42 @@ yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunlar
   "Gerçek model/OpenCode denemesi" satırları; genel kanıt değil).
 - Kullanıcının daha önce verdiği kararlar bu oturumda belgelendi (ör. `ask()`/`stream()` HTTP kotasından muaf, yedek parolası
   en az 12 karakter, `trustProxy` varsayılan kapalı); çelişen bir değişiklik yapmadan önce kılavuzun değişiklik özetine bakın.
+
+### Yapılan işlerden bilinmesi gerekenler (2026-11-27/29)
+
+- **K16** sohbet geçmişi/görev kaydı: `.assistant.enc` ve `.tasks.enc` yalnız kimlik dizini, kayıtlar
+  `<dosya>.sessions/<kapsam özeti>/<kimlik>.enc`; dizin yazımın tamamlanma noktasıdır, kapsam sonucu dizin kimliğiyle
+  önbelleğe alınır (`src/store/assistantHistory.js`, `updateOne`/`applySession`). 50 × 200 KiB'de tek sohbet kaydı ≈ 190–240 ms
+  → ≈ 47 ms; soğuk ilk okuma ≈ 115 ms → ≈ 290–330 ms. Sürüm 1 tek dosya ilk yazımda geçer, `.v1.bak` kalır; anahtar döndürme
+  (`src/setup.js`) bütün kayıt dosyalarını önce çözer. Çok süreçli yarış ve Windows dışı platformlar yalnız CI'da sınanır.
+- **K19** erişim kararı: yetki → CSRF → sohbet kapalı sırası `src/accessPolicy.js` içindedir (`evaluateAccess`); kural değişince
+  `tests/access-policy.test.js` ve `tests/adapter-parity.test.js` birlikte güncellenir.
+- **K23** tarayıcı testi: `playwright-core` (tam sürüm sabit, yalnız geliştirme bağımlılığı, tarayıcı indirmez) + sistemdeki
+  Chrome; `tests/browser/ui-smoke.browser.js`, `npm run test:browser`, CI'da yalnız Ubuntu + Node 22 işinde. Tarayıcı yoksa
+  yerelde atlanır, CI'da (`CI` tanımlıyken) başarısız olur; yol için `LLM_BROWSER_PATH`. Kapsam yalnız duman akışı.
+- **K20** `publish.yml`: `expected_version` `package.json` ile eşleşmeli; `auth` = `oidc` (trusted publishing, npm 11.5.1+/Node
+  22.14+; yeni pakette ilk yayın için çalışıp çalışmadığı belgelerde çelişkili) ya da `token` (`NPM_TOKEN`). `publish` işinde
+  bağımlılık kurulmaz ve girdiler kabuğa doğrudan gömülmez; bu kurallar `tests/publish-workflow.test.js` ile sabittir.
+
+### Çalışma notları (bu makine, oturumlardan)
+
+- **Canlı (ücretli) deneme:** Kullanıcı açıkça isteyince yapılır. Kullanıcı geçici anahtar verirse yalnız komutun ortam
+  değişkeninde kullanılır; dosyaya, profile, belgeye ve çıktıya yazılmaz. Kayıtlı profile dokunmamak için bellekte geçici
+  profil kullanın. `retry: false`, istek ve token sayılarını raporlayın. Düşünen modellerde (ör. `gemini-4-hydrogen`)
+  `maxOutputTokens` 2048 yetmeyip `LLM_TRUNCATED` verdi, 8192 yetti. `gemini-3.8-flash` yoğunlukta art arda 503/zaman aşımı verdi:
+  aynı modele art arda istek göndermeyin, kullanıcıya sorun. `models` listesi uç noktası token harcamaz.
+- **Kimlik ve gizlilik:** Model çağırmadan önce seçilen kaynakları sahte `ask` ile alıp gizli desen taramasından geçirin
+  (`createProjectAssistant`'a sahte `ask`/`stream` verilebilir).
+- **PR akışı:** PR açınca `mcp__ccd_pr__get_status`; Auto-fix yalnız kullanıcı isterse açılır (`set_monitor` `url` ister).
+  CI başarıyla bitince uygulama uyandırmaz; kullanıcı "CI bitti mi?" diye sorunca durum bir kez okunur, `gh` ile yoklanmaz.
+  Birleşmeden hemen sonra durum aracı eski ("açık, 6 bekliyor") görüntü verebilir; birleşmeyi `git log`/`origin/main` ile doğrulayın.
+- **Yerel koşu:** Tam seri koşu (~8 dk) arka planda; `sleep` ve zincirleme bekleme engellidir, bildirim beklenir. Sonuçta düşen test
+  olursa tek başına koşturup geçiciyse (CLI başlatma zaman aşımları) PR metninde belirtin; belge testleri (`tests/security-docs.test.js`)
+  belge ifadelerini sabitler, kılavuz bölümlerini değiştirirken onları da koşturun.
+- **Araç tuzakları:** Betik/heredoc içinde ters eğik çizgi kaybolur (Edit aracını kullanın); `npm pack --dry-run` dosya bırakmaz;
+  yerel `YOL_HARITASI.md` takipsizdir, commit'e girmez ve her işte elle güncellenir.
+- **"Önce başarısız test" istisnası:** Zaten çalışan davranışı yalnız sınayan duman testi ilk koşuda geçer; bunu gizlemeyin,
+  testin gerçekten bir şeyi sınadığını bilerek bozulmuş bir beklentiyle gösterin ve PR metninde yazın.
 
 ## Git akışı
 

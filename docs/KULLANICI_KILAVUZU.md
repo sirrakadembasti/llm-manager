@@ -506,7 +506,9 @@ Kökteki async `runInteractiveInit`, `probeAndOpenBrowser`, `initLLMProject`, `v
 
 ### Doğrulanmış durum ve açık işler
 
-2026-11-21'de `main` üzerinde (PR 48 sonrası, Windows, Node 22.23.2) tam seri koşu (`node --test --test-concurrency=1 tests/*.test.js tests/**/*.test.js`): **720 test; 719 geçti, 0 başarısız, 1 platform testi atlandı**; `npm run test:coverage` aynı sayıları verdi. Lint, typecheck ve format kontrolleri geçti; son PR'ın (PR 48) CI'ı Ubuntu/Windows/macOS × Node 22/24 için **6/6** geçti. Bu koşular yerel sahte sağlayıcıyla yapıldı; canlı sağlayıcı çağrısı yoktur.
+2026-11-29'da son kod değişikliği (PR 59) için tam seri koşu (Windows, Node 22.23.2, aynı komut): **759 test; 758 geçti, 0 başarısız, 1 platform testi atlandı**; PR 59'un CI'ı Ubuntu/Windows/macOS × Node 22/24 için **6/6** geçti. Bu koşu yerel sahte sağlayıcıyla yapıldı; ek olarak aynı gün iki sınırlı canlı sağlayıcı denemesi yapıldı (tabloda). Kapsam yüzdeleri 2026-11-29'da yeniden ölçülmedi.
+
+Önceki doğrulanmış koşu: 2026-11-21'de `main` üzerinde (PR 48 sonrası, Windows, Node 22.23.2) tam seri koşu (`node --test --test-concurrency=1 tests/*.test.js tests/**/*.test.js`): **720 test; 719 geçti, 0 başarısız, 1 platform testi atlandı**; `npm run test:coverage` aynı sayıları verdi. Lint, typecheck ve format kontrolleri geçti; son PR'ın (PR 48) CI'ı Ubuntu/Windows/macOS × Node 22/24 için **6/6** geçti. Bu koşular yerel sahte sağlayıcıyla yapıldı; canlı sağlayıcı çağrısı yoktur.
 
 **Önceki koşular ve saha kayıtları** (içerik değişmedi, yalnız gruplandı):
 
@@ -534,7 +536,7 @@ Gerçek OpenCode 1.18.33 kabulü kontrollü sentetik kaynaklarla yapıldı; önc
 
 Docs altında tek Markdown dosyası vardır; 11 belgenin toplam metnine göre birleştirme sırasında yaklaşık **%79** kısaldı. [Küçük tarihsel kabul betiği](roadmap/dogrulama.mjs) tam test serisinin veya canlı dağıtımın yerine geçmez. Graphify hedef uygulama için isteğe bağlı olarak geri eklendi: proje durumunda `graph`, sohbet yanıtında `graphUsed`, hata sözlüğünde `PROJECT_GRAPH_FAILED` / `PROJECT_GRAPH_INVALID` vardır. `POST /project/scan` gövdesindeki `graphify: true` taramayı seçer; varsayılan tarama yerleşik analizi kullanır. Yerel geliştirme haritaları ve ayrı eski belge kopyaları geri eklenmedi.
 
-**Açık işler (2026-11-21):**
+**Açık işler (2026-11-29):**
 
 - **Sohbet geçmişi depolaması:** Okuma önbelleği (2026-11-27) ve sohbet başına dosya düzeni (2026-11-29) eklendi; kayıt yalnız değişen sohbetin dosyasını yazar. Bilinen ödünler: soğuk ilk okuma 50 dosya okuduğu için daha yavaş; kayıt dosyaları arasında tam atomiklik yok (dizin son yazılır, yazım ortasında kesilirse yetim dosya kalabilir, görünmez ve zararsızdır); önbellek dizin dosyasının kimliğine bağlıdır, dizini değiştirmeden bir kayıt dosyasını dışarıdan elle değiştirmek o süreçte görülmeyebilir. Çok süreçli yarış ve Windows dışı platformlar yalnız CI'da sınanır.
 - **İki HTTP adaptörü:** SSE yazıcısı, kimlik kapısı ve yetki/CSRF/kapalı sohbet kararları ortaktır (2026-11-27 ve 2026-11-29); `tests/adapter-parity.test.js` iki adaptöre aynı istek tablosunu gönderip yanıtların eşit olduğunu denetler. Gövde işleme ve sağlık ucu adaptörlerde ayrı kalır.
