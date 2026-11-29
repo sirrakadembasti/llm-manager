@@ -6,6 +6,7 @@ import { PROVIDERS, CATALOG_VERSION, CATALOG_UPDATED_AT, validateProviderUrl } f
 import { createLLMProfileStore } from './profileStore.js';
 import { createRateLimiter } from './rateLimit.js';
 import { createAuthPolicy, checkLockout, settleCredential } from './authLimit.js';
+import { evaluateAccess } from './accessPolicy.js';
 import { sseFrame, sseErrorFrame } from './sse.js';
 import { sanitizeRequestId, createStructuredLogger, redact } from './logger.js';
 import {
@@ -208,35 +209,23 @@ export function mountLLMManagement(
     }
     const bearer = checkBearerToken(req.get('Authorization'), chatTokens);
     if (bearer) {
-      if (!/^\/chat\/?$/.test(req.path || '') || req.method !== 'POST') {
-        return res.status(403).json({ error: 'Yalnız sohbet yetkisi var.', code: 'FORBIDDEN' });
-      }
       req.user = bearer;
       return next();
     }
     return authMiddleware(req, res, next);
   });
+  // Yetki, CSRF ve kapalı sohbet kararları Web adaptörüyle ortaktır (accessPolicy.js).
   router.use((req, res, next) => {
-    const isHealthRoute = /^\/health\/?$/.test(req.path || '');
-    if (isHealthRoute) return next();
-
-    const isChatRoute = /^\/chat\/?$/.test(req.path || '');
-    if (isChatRoute) {
-      if (chatAccess === false) {
-        return res.status(404).json({ error: 'Sohbet uç noktası kapalı.', code: 'CHAT_DISABLED' });
-      }
-      if (chatAccess === 'admin' && req.user?.isAdmin !== true) {
-        return res.status(403).json({ error: 'Yönetici yetkisi gerekli.' });
-      }
-      return next();
-    }
-    return admin(req, res, next);
-  });
-  router.use((req, res, next) => {
-    if (requireCsrf && !SAFE_METHODS.includes(req.method) && req.get(CSRF_HEADER) !== '1') {
-      return res.status(403).json({ error: 'İstek doğrulama başlığı eksik.', code: 'CSRF_REQUIRED' });
-    }
-    next();
+    if (/^\/health\/?$/.test(req.path || '')) return next();
+    const denial = evaluateAccess({
+      method: req.method,
+      path: req.path,
+      principal: req.user,
+      chatAccess,
+      requireCsrf,
+      csrf: req.get(CSRF_HEADER)
+    });
+    return denial ? res.status(denial.status).json({ error: denial.error, code: denial.code }) : next();
   });
 
   router.use(json({ limit: bodyLimit ?? limits?.maxBodyBytes ?? 256 * 1024 }));
