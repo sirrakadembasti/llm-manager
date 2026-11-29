@@ -118,7 +118,9 @@ yeterlidir. **Tamamlanan:** K01–K15, K17, K18, K21, K22 (PR 29–48) ve bunlar
   `LLM_TRUST_PROXY=1` ile çalıştırır (Docker işinde ters vekil yoktur, güven kapalı); kabulün sınadığı: hizmet bu ayarla
   açılır ve vekil arkasında çalışır — istemci başına ayrı sayaç etkisi kabulde ölçülmez.
 - **Doğrulanmamış alanlar:** `src/init/` ve `public/` (proje arayüzü dışında) derin denetlenmedi; sağlayıcı davranışları
-  (bitiş nedenleri, hata gövdeleri, bütçe alt sınırları) belge/arama özetiyle teyit edildi, canlı çağrıyla sınanmadı.
+  (bitiş nedenleri, hata gövdeleri, bütçe alt sınırları) belge/arama özetiyle teyit edildi, canlı çağrıyla sınanmadı;
+  tek istisna 2026-11-29'da `gemini-4-hydrogen` ile bir kaynaklı sohbet sorusu ve bir sentetik OpenCode görevi (kılavuzdaki
+  "Gerçek model/OpenCode denemesi" satırları; genel kanıt değil).
 - Kullanıcının daha önce verdiği kararlar bu oturumda belgelendi (ör. `ask()`/`stream()` HTTP kotasından muaf, yedek parolası
   en az 12 karakter, `trustProxy` varsayılan kapalı); çelişen bir değişiklik yapmadan önce kılavuzun değişiklik özetine bakın.
 
