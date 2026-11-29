@@ -24,7 +24,9 @@ test('every workflow action is pinned to a full commit SHA with a version commen
 test('workflows grant read-only repository permissions by default', () => {
   for (const { name, text } of workflows) {
     assert.match(text, /^permissions:\s*\n\s+contents:\s*read\s*$/m, `${name} izinleri daraltılmamış`);
-    assert.doesNotMatch(text, /:\s*write\b/, `${name} yazma izni istiyor`);
+    // Tek istisna: yayın iş akışının `publish` işi köken kanıtı için OIDC belirteci ister (tests/publish-workflow.test.js).
+    const withoutOidc = name === 'publish.yml' ? text.replace(/^\s+id-token:\s*write\s*$/m, '') : text;
+    assert.doesNotMatch(withoutOidc, /:\s*write\b/, `${name} yazma izni istiyor`);
   }
 });
 

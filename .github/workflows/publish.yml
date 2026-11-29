@@ -1,0 +1,135 @@
+name: Publish
+
+# Yalnız elle tetiklenir (workflow_dispatch). Varsayılan dry_run=true hiçbir şey yayımlamaz.
+# Gerçek yayın için dry_run=false, main dalı ve `npm-publish` ortamının onayı gerekir.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: 'Yayımlanacak sürüm (package.json ile aynı olmalı, ör. 2.0.0)'
+        required: true
+        type: string
+      dist_tag:
+        description: 'npm dist-tag (ilk yayın için next önerilir)'
+        required: true
+        type: choice
+        default: next
+        options:
+          - next
+          - latest
+      auth:
+        description: 'Kimlik doğrulama: oidc (trusted publishing) ya da token (ilk yayın için NPM_TOKEN)'
+        required: true
+        type: choice
+        default: oidc
+        options:
+          - oidc
+          - token
+      dry_run:
+        description: 'Yalnız doğrula ve npm publish --dry-run çalıştır; hiçbir şey yayımlama'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.x
+          cache: 'npm'
+
+      - name: Check requested version matches package.json
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+        run: |
+          actual=$(node -p "require('./package.json').version")
+          if [ "$actual" != "$EXPECTED_VERSION" ]; then
+            echo "Error: package.json sürümü $actual, istenen expected_version $EXPECTED_VERSION"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Verify package bundle contents
+        shell: bash
+        run: |
+          tarball_files=$(npm pack --dry-run 2>&1)
+          echo "$tarball_files"
+          if echo "$tarball_files" | grep -E "tests/|data/|\.env$"; then
+            echo "Error: Forbidden files included in npm package bundle!"
+            exit 1
+          fi
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+      - name: Verify dependency registry signatures
+        run: npm audit signatures
+
+      - name: Run tests
+        run: npm test
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    # Gerçek yayın yalnız main dalından; dry run her daldan çalışabilir.
+    if: ${{ inputs.dry_run || github.ref == 'refs/heads/main' }}
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.x
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Check npm version for trusted publishing (11.5.1 or newer)
+        run: |
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
+            || { echo "Error: trusted publishing için npm 11.5.1 veya yenisi gerekir"; exit 1; }
+
+      # Bu işte bağımlılık kurulmaz: OIDC belirteci olan işte üçüncü taraf kodu çalışmaz; yayın yalnız depo içeriğiyle yapılır.
+      - name: Publish dry run
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: npm publish --dry-run --provenance --access public --tag "$DIST_TAG"
+
+      - name: Publish with trusted publishing (OIDC)
+        if: ${{ !inputs.dry_run && inputs.auth == 'oidc' }}
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: npm publish --provenance --access public --tag "$DIST_TAG"
+
+      - name: Publish with token (first release)
+        if: ${{ !inputs.dry_run && inputs.auth == 'token' }}
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public --tag "$DIST_TAG"
