@@ -85,7 +85,8 @@ test('lockfile has no development dependency below a known security fix', () => 
   // Paket adı -> açığın etkilediği büyük sürüm ve ilk yamalı sürüm.
   const fixes = [
     { name: 'minimatch', from: [7, 0, 0], patched: [11, 0, 1], advisory: 'GHSA-g3hv-75wg-m249' },
-    { name: 'body-parser', from: [1, 0, 0], patched: [1, 20, 9], below: [2, 0, 0], advisory: 'GHSA-27r3-jxmh-p828' }
+    { name: 'body-parser', from: [1, 0, 0], patched: [1, 20, 9], below: [2, 0, 0], advisory: 'GHSA-27r3-jxmh-p828' },
+    { name: 'cross-spawn', from: [7, 0, 0], patched: [7, 1, 0], advisory: 'GHSA-ghv9-86vm-4v8m' }
   ];
   for (const [path, info] of Object.entries(lock.packages)) {
     for (const fix of fixes) {
