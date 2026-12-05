@@ -290,3 +290,33 @@ test('citation audit reads Next.js dynamic, catch-all and route group paths whol
     [['app/api/exams/[id]/route.ts', [9]]]
   );
 });
+
+// Büyük dosyada gönderilen parça, sorunun asıl geçtiği satırlardan başlamalı.
+function largeFile(path, marks) {
+  const lines = Array.from({ length: 900 }, (_, i) => `const value${i} = ${i};`);
+  for (const [line, text] of Object.entries(marks)) lines[Number(line) - 1] = text;
+  return { path, content: lines.join('\n') };
+}
+
+test('a file named in the question is excerpted where its content terms occur, not at its name', () => {
+  const file = largeFile('public/llm-ui.js', { 2: '// llm ui helpers', 820: 'input.stop = form.stop.split(lines);' });
+  const { context } = retrieveProjectContext(
+    { files: [file] },
+    'public/llm-ui.js içinde stop alanı nasıl kaydediliyor?'
+  );
+  assert.match(context.text, /\n820\| input\.stop = form\.stop/);
+  assert.ok(context.sources[0].startLine > 1, `startLine ${context.sources[0].startLine}`);
+});
+
+test('the excerpt starts at the line matching the most distinct terms, not the first match', () => {
+  const file = largeFile('src/limits.js', { 5: 'const stop = 1;', 300: 'check stop sequences limit here' });
+  const { context } = retrieveProjectContext({ files: [file] }, 'stop sequences limit nerede denetleniyor?');
+  assert.match(context.text, /\n300\| check stop sequences limit here/);
+});
+
+test('a question naming only the file still excerpts it from the top', () => {
+  const file = largeFile('public/llm-ui.js', { 2: '// llm ui helpers' });
+  const { context } = retrieveProjectContext({ files: [file] }, 'public/llm-ui.js');
+  assert.equal(context.sources[0].startLine, 1);
+  assert.match(context.text, /\n1\| const value0 = 0;/);
+});
