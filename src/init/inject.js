@@ -11,13 +11,17 @@ function findSfcScriptInsertIndex(lines) {
   return -1;
 }
 
+// Yalnız girintisiz (üst düzey) deyimler sayılır; çok satırlı import, kaynağın yazıldığı satırda biter.
 function findJsImportInsertIndex(lines, useEsm) {
   if (useEsm) {
     let lastImport = -1;
     let directiveIdx = -1;
     for (let i = 0; i < lines.length; i += 1) {
-      if (/^\s*import\b/.test(lines[i])) {
-        lastImport = i;
+      if (/^import\b(?!\s*[(.])/.test(lines[i])) {
+        let end = i;
+        while (end < lines.length - 1 && !/(?:\bfrom\s*|^import\s*)['"]/.test(lines[end])) end += 1;
+        lastImport = end;
+        i = end;
       } else if (directiveIdx < 0 && /^\s*['"]use (?:client|server)['"];?\s*$/.test(lines[i])) {
         directiveIdx = i;
       }
@@ -29,7 +33,7 @@ function findJsImportInsertIndex(lines, useEsm) {
 
   let lastRequire = -1;
   for (let i = 0; i < lines.length; i += 1) {
-    if (/\brequire\s*\(/.test(lines[i])) {
+    if (/^\S.*\brequire\s*\(/.test(lines[i])) {
       lastRequire = i;
     }
   }
