@@ -93,16 +93,27 @@ test('API collisions reserve the matching page suffix too', t => {
 
 test('credentials use target env, then example defaults, without resetting existing values', t => {
   const cwd = fixture(t);
-  fs.writeFileSync(
-    path.join(cwd, '.env.example'),
-    'LLM_ADMIN_USER=operator\nLLM_ADMIN_PASSWORD=ExampleTestPassword123\n'
-  );
+  fs.writeFileSync(path.join(cwd, '.env.example'), 'LLM_ADMIN_USER=operator\nLLM_ADMIN_PASSWORD=kQ7v-Rm2x-Tz9w\n');
   initLLMProject({ cwd, type: 'express' });
   const before = fs.readFileSync(path.join(cwd, '.env'), 'utf8');
   assert.match(before, /LLM_ADMIN_USER=operator/);
-  assert.match(before, /LLM_ADMIN_PASSWORD=ExampleTestPassword123/);
+  assert.match(before, /LLM_ADMIN_PASSWORD=kQ7v-Rm2x-Tz9w/);
   initLLMProject({ cwd, type: 'express' });
   assert.equal(fs.readFileSync(path.join(cwd, '.env'), 'utf8'), before);
+});
+
+test('short or placeholder example passwords are replaced by a random password', t => {
+  for (const weak of ['changeme', 'Password1-long-enough', 'short12345a', 'your-admin-secret-here']) {
+    const cwd = fixture(t);
+    fs.writeFileSync(path.join(cwd, '.env.example'), `LLM_ADMIN_USER=operator\nLLM_ADMIN_PASSWORD=${weak}\n`);
+    const result = initLLMProject({ cwd, type: 'express' });
+    const env = fs.readFileSync(path.join(cwd, '.env'), 'utf8');
+    const written = env.match(/^LLM_ADMIN_PASSWORD=(.*)$/m)?.[1];
+    assert.notEqual(written, weak, `${weak} kullanıldı`);
+    assert.ok(written.length >= 20, written);
+    assert.match(env, /LLM_ADMIN_USER=operator/);
+    assert.equal(result.examplePasswordIgnored, true);
+  }
 });
 
 test('host authentication requires an explicit adapter before changing files', t => {

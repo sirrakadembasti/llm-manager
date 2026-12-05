@@ -3,6 +3,11 @@ import path from 'node:path';
 import { readEnv } from '../envFile.js';
 import { chooseManagementPaths } from '../integration/paths.js';
 
+// Örnek dosyadaki parola depoya girmiş olabilir; kısa ya da yer tutucu gibi görünen değer gerçek parola yapılmaz.
+const PLACEHOLDER = /change|example|password|parola|sifre|şifre|secret|placeholder|your|xxx|todo|admin/i;
+export function usableExamplePassword(value) {
+  return typeof value === 'string' && value.length >= 12 && !PLACEHOLDER.test(value);
+}
 const skipped = new Set([
   'node_modules',
   '.git',
@@ -96,7 +101,8 @@ export function planIntegration(
     hostAuthModule,
     adminRoles,
     adminUser: adminUser ?? env.LLM_ADMIN_USER ?? example.LLM_ADMIN_USER ?? 'admin',
-    examplePassword: example.LLM_ADMIN_PASSWORD,
+    examplePassword: usableExamplePassword(example.LLM_ADMIN_PASSWORD) ? example.LLM_ADMIN_PASSWORD : undefined,
+    examplePasswordIgnored: Boolean(example.LLM_ADMIN_PASSWORD) && !usableExamplePassword(example.LLM_ADMIN_PASSWORD),
     previous
   };
 }
