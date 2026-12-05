@@ -46,7 +46,23 @@ export function selectProjectContext(files, question, budget = 40000, graph = nu
     ),
     roles
   );
-  const contains = (value, term) => new Set(projectWords(value)).has(term);
+  // Parça, en çok farklı soru teriminin geçtiği satırdan başlar (eşitlikte en erken satır). Dosyanın kendi adından
+  // gelen terimler (public/llm-ui.js → public, llm, ui, js) satır seçiminde sayılmaz; başka terim yoksa hepsi sayılır.
+  const bestMatchingLine = (lines, filePath) => {
+    const own = new Set(projectWords(filePath));
+    const contentTerms = terms.filter(term => !own.has(term));
+    for (const candidates of contentTerms.length ? [contentTerms, terms] : [terms]) {
+      let best = -1;
+      let bestScore = 0;
+      lines.forEach((line, i) => {
+        const words = new Set(projectWords(line));
+        const score = candidates.filter(term => words.has(term)).length;
+        if (score > bestScore) [best, bestScore] = [i, score];
+      });
+      if (best >= 0) return best;
+    }
+    return -1;
+  };
   const scores = new Map(
     files.map(f => [
       f.path,
@@ -128,7 +144,7 @@ export function selectProjectContext(files, question, budget = 40000, graph = nu
   };
   for (const file of ordered) {
     const lines = file.content.split('\n');
-    const matched = lines.findIndex(line => terms.some(term => contains(line, term)));
+    const matched = bestMatchingLine(lines, file.path);
     const start = !isOverview && !essential.includes(file) && matched > 40 ? Math.max(0, matched - 10) : 0;
     const role = roles.get(file.path);
     const header = `\n[KAYNAK ${file.path}:${start + 1}]\n${notes[role] ? '[KAYNAK ROLÜ: ' + role + '] ' + notes[role] + '\n' : ''}`;
