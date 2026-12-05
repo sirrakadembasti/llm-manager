@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
   initLLMProject as rawInitLLMProject,
   detectProjectType,
@@ -96,6 +97,54 @@ test('detectEntryFile ve injectIntoEntryFile: Express CommonJS ve alt dizin (src
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+function injectFixture(t, files) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-wiz-inject-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  for (const [rel, content] of Object.entries(files)) fs.writeFileSync(path.join(cwd, rel), content);
+  return cwd;
+}
+
+test('injectIntoEntryFile: ESM import is placed after a multi-line import statement', t => {
+  const cwd = injectFixture(t, {
+    'package.json': JSON.stringify({ type: 'module', dependencies: { express: '^4.19.2' } }),
+    'app.js':
+      "import express from 'express';\nimport {\n  a,\n  b\n} from './x.js';\nconst app = express();\napp.listen(3000);\n",
+    'x.js': 'export const a = 1;\nexport const b = 2;\n'
+  });
+  const res = injectIntoEntryFile({ cwd, type: 'express', entryFile: 'app.js' });
+  assert.equal(res.modified, true);
+  const lines = fs.readFileSync(path.join(cwd, 'app.js'), 'utf8').split('\n');
+  assert.equal(lines[lines.indexOf("} from './x.js';") + 1], "import { setupLLM, askLLM } from './llm.js';");
+  execFileSync(process.execPath, ['--check', path.join(cwd, 'app.js')], { stdio: 'pipe' });
+});
+
+test('injectIntoEntryFile: SPA JSX import is placed after a multi-line import statement', t => {
+  const cwd = injectFixture(t, {
+    'package.json': JSON.stringify({ dependencies: { react: '^19.0.0' } }),
+    'App.jsx':
+      "import {\n  useState,\n  useEffect\n} from 'react';\nexport default function App() {\n  return null;\n}\n"
+  });
+  const res = injectIntoEntryFile({ cwd, type: 'spa', entryFile: 'App.jsx' });
+  assert.equal(res.modified, true);
+  const lines = fs.readFileSync(path.join(cwd, 'App.jsx'), 'utf8').split('\n');
+  assert.equal(lines[4], "import { askLLM } from './llm.js';");
+  assert.deepEqual(lines.slice(0, 4), ['import {', '  useState,', '  useEffect', "} from 'react';"]);
+});
+
+test('injectIntoEntryFile: CommonJS require stays at top level when a handler requires a module', t => {
+  const cwd = injectFixture(t, {
+    'package.json': JSON.stringify({ dependencies: { express: '^4.19.2' } }),
+    'app.js':
+      "const express = require('express');\nconst app = express();\napp.get('/', (req, res) => {\n  const fmt = require('./fmt');\n  res.send(fmt());\n});\napp.listen(3000);\n"
+  });
+  const res = injectIntoEntryFile({ cwd, type: 'express', entryFile: 'app.js', esm: false });
+  assert.equal(res.modified, true);
+  const lines = fs.readFileSync(path.join(cwd, 'app.js'), 'utf8').split('\n');
+  const importIndex = lines.indexOf("const { setupLLM, askLLM } = require('./llm');");
+  assert.equal(importIndex, 1, lines.join('\n'));
+  assert.ok(importIndex < lines.indexOf('setupLLM(app);'));
 });
 
 test('detectEntryFile ve injectIntoEntryFile: SPA, Next.js, Python ve Electron senaryoları', () => {
