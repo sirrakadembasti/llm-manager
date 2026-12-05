@@ -110,8 +110,8 @@ onay beklenir. **Açık:**
 - **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run`, `id-token: write` yalnız
   `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
   `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
-- **Canlı Proje Asistanı/OpenCode:** 2026-11-29'da yalnız tek soru ve tek sentetik görev denendi; gerçek bir proje üzerinde
-  OpenCode `plan` modu ve daha büyük hedef denenmedi. Her canlı çağrı için kullanıcıdan ayrıca onay alınır (aşağıdaki notlar).
+- **Canlı Proje Asistanı/OpenCode:** 2026-11-29'da tek soru ve tek sentetik görev; 2026-12-05'te bu deponun klonunda bir
+  kaynaklı sohbet sorusu ve bir OpenCode `plan` görevi (7 istek, ~162 bin giriş token) denendi. `change` modu gerçek projede denenmedi. Her canlı çağrı için kullanıcıdan ayrıca onay alınır (aşağıdaki notlar).
 - Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi; Google modelleri 2026-11-29'da canlı `models` listesiyle
   doğrulandı (token harcamadı). `gpt-6.1-sol` (yalnız üçüncü taraf
   kaynak), `grok-4.7` (resmî sayfalar çelişkili) ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —
@@ -121,9 +121,9 @@ onay beklenir. **Açık:**
 - **Doğrulanmamış alanlar:** `public/` (proje arayüzü dışında) ve `src/init/` 2026-12-05'te okundu (`public/llm-ui.js` `t()`
   parametre yerleştirmesi ve virgüllü durdurma dizisi girişi, `src/init/` giriş dosyası bağlantısı, örnek parola kuralı ve kabuksuz tarayıcı açma düzeltildi);
   sağlayıcı davranışları
-  (bitiş nedenleri, hata gövdeleri, bütçe alt sınırları) belge/arama özetiyle teyit edildi, canlı çağrıyla sınanmadı;
-  tek istisna 2026-11-29'da `gemini-4-hydrogen` ile bir kaynaklı sohbet sorusu ve bir sentetik OpenCode görevi (kılavuzdaki
-  "Gerçek model/OpenCode denemesi" satırları; genel kanıt değil).
+  (bitiş nedenleri, hata gövdeleri, bütçe alt sınırları) belge/arama özetiyle teyit edildi; Google için 2026-12-05'te
+  `gemini-4-hydrogen` ile 404 hata gövdesi, `MAX_TOKENS`, durdurma dizisi, JSON ve akış tek çağrılarla denendi (kılavuzdaki
+  "Gerçek …denemesi" satırları; genel kanıt değil). Diğer sağlayıcılar ve içerik filtresi nedenleri canlı sınanmadı.
 - Kullanıcının daha önce verdiği kararlar bu oturumda belgelendi (ör. `ask()`/`stream()` HTTP kotasından muaf, yedek parolası
   en az 12 karakter, `trustProxy` varsayılan kapalı, hedef `.env.example` parolası yalnız 12+ karakter ve yer tutucu değilse
   kullanılır — 2026-12-05); çelişen bir değişiklik yapmadan önce kılavuzun değişiklik özetine bakın.
