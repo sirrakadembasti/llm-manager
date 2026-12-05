@@ -427,7 +427,7 @@ function editProfile(profile) {
   if ($('temperature')) $('temperature').value = profile.temperature ?? '';
   if ($('top-p')) $('top-p').value = profile.topP ?? '';
   if ($('response-format')) $('response-format').value = profile.responseFormat ?? '';
-  if ($('stop')) $('stop').value = Array.isArray(profile.stop) ? profile.stop.join(', ') : profile.stop || '';
+  if ($('stop')) $('stop').value = Array.isArray(profile.stop) ? profile.stop.join('\n') : profile.stop || '';
   updateThinking();
   $('api-key').value = '';
   $('form-title').textContent = t('form.edit_title', { name: profile.name }, `Profili düzenle: ${profile.name}`);
@@ -461,7 +461,7 @@ function cloneProfile(profile) {
   if ($('temperature')) $('temperature').value = profile.temperature ?? '';
   if ($('top-p')) $('top-p').value = profile.topP ?? '';
   if ($('response-format')) $('response-format').value = profile.responseFormat ?? '';
-  if ($('stop')) $('stop').value = Array.isArray(profile.stop) ? profile.stop.join(', ') : profile.stop || '';
+  if ($('stop')) $('stop').value = Array.isArray(profile.stop) ? profile.stop.join('\n') : profile.stop || '';
   updateThinking();
   $('api-key').value = '';
   $('form-title').textContent = t('form.clone_title', { name: profile.name }, `Yeni profil (${profile.name} kopyası)`);
@@ -825,7 +825,7 @@ async function init() {
       if ($('response-format')?.value) input.responseFormat = $('response-format').value;
       if ($('stop')?.value.trim()) {
         input.stop = $('stop')
-          .value.split(',')
+          .value.split(/\r?\n/)
           .map(s => s.trim())
           .filter(Boolean);
       }
