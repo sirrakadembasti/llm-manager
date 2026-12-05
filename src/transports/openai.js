@@ -1,4 +1,11 @@
+import { LLMError, ErrorCodes } from '../errors.js';
 import { PROVIDERS, modelFamily } from '../providers.js';
+
+const invalidOption = message =>
+  new LLMError(ErrorCodes.RUNTIME_OPTIONS_INVALID, message, { status: 400, retryable: false });
+
+// Aile kuralının reddettiği istek alanları (`rejects`) sessizce atılmaz; yerel hata verilir.
+const REJECTABLE = { stop: 'stop', temperature: 'temperature', top_p: 'topP' };
 
 export default {
   id: 'openai',
@@ -43,6 +50,9 @@ export default {
   buildBody(profile, messages, opts = {}) {
     const settings = PROVIDERS.find(p => p.id === profile.provider) ?? {};
     const family = modelFamily('openai', profile.model);
+    for (const field of family?.rejects ?? [])
+      if (opts[REJECTABLE[field]] !== undefined && opts[REJECTABLE[field]] !== null)
+        throw invalidOption(`Bu model ${field} parametresini kabul etmez.`);
     const body = {
       model: profile.model,
       messages: this.normalizeMessages(messages, profile),
@@ -61,7 +71,9 @@ export default {
       }
     } else if (settings.thinkingStyle === 'reasoning_effort') {
       if (opts.thinking === 'enabled') {
-        body.reasoning_effort = 'medium';
+        body.reasoning_effort = family?.enabledEffort ?? 'medium';
+      } else if (opts.thinking === 'disabled' && family?.disableThinking === false) {
+        throw invalidOption('Bu modelde düşünme kapatılamaz.');
       } else if (opts.thinking === 'disabled' && family?.disableThinking) {
         body.reasoning_effort = family.disableThinking;
       }

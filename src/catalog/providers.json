@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "2026.11",
-  "updatedAt": "2026-11-27",
+  "catalogVersion": "2026.12",
+  "updatedAt": "2026-12-05",
   "providers": [
     {
       "id": "openai",
@@ -11,7 +11,7 @@
         "thinking": true
       },
       "baseURL": "https://api.openai.com/v1",
-      "models": ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna"],
+      "models": ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-luna"],
       "tokenField": "max_completion_tokens",
       "streamUsage": true,
       "thinkingStyle": "reasoning_effort"
@@ -25,7 +25,14 @@
         "thinking": true
       },
       "baseURL": "https://api.anthropic.com/v1",
-      "models": ["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+      "models": [
+        "claude-mythos-5-2",
+        "claude-fable-5-2",
+        "claude-fable-5-1",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5"
+      ]
     },
     {
       "id": "google",
@@ -36,7 +43,14 @@
         "thinking": true
       },
       "baseURL": "https://generativelanguage.googleapis.com/v1beta",
-      "models": ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+      "models": [
+        "gemini-4-argon",
+        "gemini-4-hydrogen",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite"
+      ]
     },
     {
       "id": "xai",
@@ -352,8 +366,14 @@
   "modelFamilies": [
     {
       "transport": "openai",
-      "match": ["gpt-6"],
+      "match": ["gpt-6-luna", "gpt-6.1-terra"],
       "disableThinking": "none",
+      "samplingWithThinking": false
+    },
+    {
+      "transport": "openai",
+      "match": ["gpt-6"],
+      "disableThinking": false,
       "samplingWithThinking": false
     },
     {
@@ -362,8 +382,26 @@
       "disableThinking": "low"
     },
     {
+      "transport": "openai",
+      "match": ["grok-4.7", "grok-4.6", "grok-4.5"],
+      "disableThinking": false,
+      "rejects": ["stop"]
+    },
+    {
+      "transport": "openai",
+      "match": ["kimi-k3"],
+      "enabledEffort": "high",
+      "disableThinking": false,
+      "rejects": ["temperature", "top_p"]
+    },
+    {
+      "transport": "openai",
+      "match": ["deepseek-flash", "deepseek-v4"],
+      "disableThinking": "none"
+    },
+    {
       "transport": "anthropic",
-      "match": ["claude-opus-5-5", "claude-fable-5-1", "claude-fable-5-2"],
+      "match": ["claude-mythos-5-2", "claude-opus-5-5", "claude-fable-5-1", "claude-fable-5-2"],
       "thinking": "adaptive",
       "disableThinking": false
     },
