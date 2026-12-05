@@ -73,6 +73,7 @@
       },
       "baseURL": "https://openrouter.ai/api/v1",
       "models": ["moonshotai/kimi-k3.1-pro"],
+      "publicModels": true,
       "tokenField": "max_tokens",
       "streamUsage": true,
       "thinkingStyle": "reasoning_effort"
