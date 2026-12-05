@@ -9,11 +9,10 @@ const i18n = (() => {
 })();
 
 function t(key, params = {}, fallback = key) {
-  let val = i18n[key] || fallback;
-  for (const [k, v] of Object.entries(params)) {
-    val = val.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
-  }
-  return val;
+  // Tek geçiş ve işlevle yerleştirme: değerdeki `$&`/`$'` desenleri ve `{…}` metinleri olduğu gibi kalır.
+  return (i18n[key] || fallback).replace(/\{(\w+)\}/g, (match, name) =>
+    Object.hasOwn(params, name) ? String(params[name]) : match
+  );
 }
 
 function translateDom() {
