@@ -155,7 +155,12 @@ test('current catalog reasoning models map supported adaptive and disabled modes
   assert.equal(reasoning.body.reasoning_effort, 'medium');
   assert.equal(reasoning.body.temperature, undefined);
   assert.equal(reasoning.body.top_p, undefined);
-  assert.equal(buildProviderRequest(openai, messages, { thinking: 'disabled' }).body.reasoning_effort, 'none');
+  assert.throws(
+    () => buildProviderRequest(openai, messages, { thinking: 'disabled' }),
+    error => error.code === 'RUNTIME_OPTIONS_INVALID'
+  );
+  const luna = { ...openai, model: 'gpt-6-luna' };
+  assert.equal(buildProviderRequest(luna, messages, { thinking: 'disabled' }).body.reasoning_effort, 'none');
 });
 
 test('Gemini 3/4 use thinkingLevel and reject unsupported full thinking-off', () => {

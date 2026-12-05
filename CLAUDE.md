@@ -11,7 +11,9 @@ Kullanıcıyla ve commit/PR metinlerinde **Türkçe** yazın. Ayrıntılı davra
   ve `src/providerTransport.js`, Proje Asistanı `src/project/`, arayüz `public/`, CLI `bin/`, testler `tests/`.
 - Modül haritası (kodla doğrulandı): `src/transports/{openai,anthropic,google}.js` istek gövdesi ve yanıt ayrıştırma;
   `src/catalog/providers.json` sağlayıcı listesi **ve** modele özel kurallar (`tokenField`, `streamUsage`,
-  `thinkingStyle`, `modelFamilies`; arama `modelFamily()` ile `src/providers.js`'te) — taşımalarda model adı düzenli
+  `thinkingStyle`, `modelFamilies` — aile alanları `disableThinking` (`false` = kapatılamaz, yerel hata), `enabledEffort`,
+  `samplingWithThinking`, `rejects` (reddedilen alan yerel `RUNTIME_OPTIONS_INVALID`; sessizce atılmaz), `thinking`; ilk
+  eşleşen aile kazanır, sıra önemlidir; arama `modelFamily()` ile `src/providers.js`'te) — taşımalarda model adı düzenli
   ifadesi yoktur, `tests/catalog-capabilities.test.js` bunu denetler; `src/authLimit.js` Express ve Web (`fetch`)
   adaptörünün ortak hatalı giriş politikası; `src/runtime.js` sağlayıcı çağrısı, hata sınıflama, SSE ayrıştırma;
   `src/profileStore.js` + `src/store/` şifreli profil ve yan dosyalar (`<profil-dosyası>.assistant.enc` sohbet geçmişi
@@ -114,9 +116,12 @@ onay beklenir. **Açık:**
   kaynaklı sohbet sorusu ve bir OpenCode `plan` görevi (7 istek, ~162 bin giriş token) denendi; bulunan getirme hatası (adıyla anılan
   büyük dosyadan yalnız ilk 180 satır) aynı gün düzeltildi. Aynı gün klonda `change` modu da denendi (5 istek, tek dosya
   önerildi, uygulanmadı); OpenCode için açık canlı iş kalmadı. Her canlı çağrı için kullanıcıdan ayrıca onay alınır (aşağıdaki notlar).
-- Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi; Google modelleri 2026-11-29'da canlı `models` listesiyle
-  doğrulandı (token harcamadı). `gpt-6.1-sol` (yalnız üçüncü taraf
-  kaynak), `grok-4.7` (resmî sayfalar çelişkili) ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —
+- Küçük: model listesi ve aile kuralları 2026-12-05'te Context7 ile sağlayıcı belgelerinden güncellendi (katalog 2026.12;
+  OpenAI `/websites/developers_openai_api`, Anthropic `/websites/platform_claude_en`, xAI `/websites/x_ai_developers`,
+  DeepSeek `/websites/api-docs_deepseek`, Kimi `/websites/platform_kimi_ai`, Qwen
+  `/websites/bailian_console_aliyun_zh_model-studio`); Google modelleri canlı `models` listesiyle doğrulandı (token
+  harcamadı). `grok-4.7` belgede yalnız Responses API ile listelenir (Chat Completions ile doğrulanmadı), `deepseek-flash`
+  belgede `deepseek-v4-flash` ile birlikte geçer; ikisi de katalogda kalır (not kılavuzun değişiklik özetinde). Bunlar ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —
   `scripts/check-catalog.js` anahtar ve onay ister. `deploy-acceptance.yml` systemd/Nginx ve NSSM/IIS servislerini
   `LLM_TRUST_PROXY=1` ile çalıştırır (Docker işinde ters vekil yoktur, güven kapalı); kabulün sınadığı: hizmet bu ayarla
   açılır ve vekil arkasında çalışır — istemci başına ayrı sayaç etkisi kabulde ölçülmez.
