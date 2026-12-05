@@ -396,6 +396,23 @@ CLI/örnek SIGINT/SIGTERM kapanışı en fazla **10 saniye** sürer; servis yön
 | `docs/` | Bu tek kılavuz ve küçük tarihsel kabul betiği |
 | `data/`, `node_modules/`, `.git/` | Aktif veri/anahtarlar; bağımlılıklar; sürüm geçmişi. Geçici dosya sanıp silmeyin. |
 
+### Model kataloğunu güncelleme
+
+Sağlayıcı listeleri ve modele özel kurallar `src/catalog/providers.json` içindedir (alanlar "Başlatma" bölümündeki katalog
+açıklamasında). Güncelleme sırası:
+
+1. Sağlayıcının güncel belgesinden yeni/kapanan modelleri, düşünme açma/kapama değerlerini ve düşünmeyle reddedilen alanları
+   çıkarın. Çelişen ya da yalnız üçüncü taraf kaynakta görülen kimlik doğrulanmış sayılmaz; değişiklik özetinde notlanır.
+2. Model listesini denetleyin (token harcamaz): `node scripts/check-catalog.js --provider <id> --json`. Anahtar yalnız ortam
+   değişkeninden (`PROVIDER_KEY_<ID>` ya da `<ID>_API_KEY`); OpenRouter anahtarsız okunur. `missingInRemote` katalogda olup
+   hesabın listesinde olmayan, `notInCatalog` listede olup katalogda olmayan modelleri gösterir.
+3. Kuralı test ile birlikte ekleyin (`tests/catalog-capabilities.test.js`). Aileler model adı önekiyle eşleşir ve ilk eşleşen
+   kazanır; daha özel önek önce yazılır. Liste değişince `catalogVersion` ve `updatedAt` güncellenir.
+4. Gidecek isteği ücretsiz görün: `node scripts/live-check.mjs --provider <id> --model <model> --calls ask,stream,json,stop`
+   (`--confirm` olmadan istek gönderilmez, anahtar gerekmez).
+5. Gerçek çağrı ücretlidir: aynı komuta `--confirm` ekleyin. Her çağrı tek istektir; çıktıdaki istek ve token sayıları
+   "Doğrulanmış durum ve açık işler" tablosuna yazılır. Canlı denenmemiş kural belge teyidi olarak anılır.
+
 ### Kalite doğrulama komutları
 
 ```sh

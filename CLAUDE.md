@@ -100,6 +100,31 @@ Kullanıcı onay verdiğinde:
   önce/sonra karşılaştırın, görev kaydını kapatın.
 - `.env` yalnız süreç ortamına yüklenir; değerler, anahtarlar ve profil içerikleri yazdırılmaz (yalnız ad/sağlayıcı/model).
 
+## Katalog güncelleme yordamı
+
+Model listesi veya aile kuralı (`src/catalog/providers.json`) değişecekse sırayla:
+
+1. **Belge:** Context7 ile sağlayıcının güncel belgesini okuyun (`query-docs`; kimlikler: OpenAI
+   `/websites/developers_openai_api`, Anthropic `/websites/platform_claude_en`, xAI `/websites/x_ai_developers`, DeepSeek
+   `/websites/api-docs_deepseek`, Kimi `/websites/platform_kimi_ai`, Qwen `/websites/bailian_console_aliyun_zh_model-studio`,
+   OpenRouter `/websites/openrouter_ai`; diğerleri için önce `resolve-library-id`). Sorulacaklar: yeni/kapanan model
+   kimlikleri, düşünme açma/kapama değerleri, düşünmeyle birlikte reddedilen alanlar (`temperature`, `top_p`, `stop`).
+   Kaynaklar çelişiyorsa ya da kimlik yalnız aracı/üçüncü taraf sayfada geçiyorsa kılavuzun değişiklik özetinde notlayın,
+   doğrulanmış saymayın.
+2. **Liste (token harcamaz):** `node scripts/check-catalog.js --provider <id> --json`; anahtar yalnız ortamdan. OpenRouter
+   (`publicModels`) anahtarsız okunur. `missingInRemote` kapanmış/yanlış kimliği, `notInCatalog` yeni modeli, `details`
+   (xAI `reasoningEffort`, OpenRouter `supportedParameters`) kural adaylarını gösterir.
+3. **Önce test:** `tests/catalog-capabilities.test.js` içinde aile değerlerini ve istek gövdesini (gönderilen/atlanan alan,
+   yerel `RUNTIME_OPTIONS_INVALID`) sınayan beklentiyi yazın, düştüğünü görün.
+4. **Kural:** `modelFamilies`'e aile ekleyin. İlk eşleşen kazanır: daha özel önek (`gpt-6-luna`) genelden (`gpt-6`) önce.
+   Alanlar: `disableThinking` (değer ya da `false` = kapatılamaz), `enabledEffort`, `samplingWithThinking`, `rejects`,
+   `thinking` (`adaptive`/`level`). Bakım kapsamı dışındaki modellere kural eklenmez; taşımaya model adı düzenli ifadesi
+   yazılmaz. Liste değiştiyse `catalogVersion`/`updatedAt` ve kılavuzdaki katalog tarihi güncellenir.
+5. **Plan (ücretsiz):** `node scripts/live-check.mjs --provider <id> --model <model> --calls ask,stream,json,stop
+   [--thinking …]` `--confirm` olmadan yalnız gidecek gövdeyi gösterir (anahtarsız da çalışır); kuralın etkisini burada görün.
+6. **Canlı (ücretli, yalnız kullanıcı onayıyla):** aynı komuta `--confirm`; her çağrı tek istek. Sonuçtaki istek/token
+   sayılarını raporlayın ve kılavuzun "Gerçek … denemesi" tablosuna yazın; canlı sınanmayan kural "belge teyidi" diye anılır.
+
 ## Açık işler ve devir
 
 Ayrıntılı iş kalemleri yerel (takipsiz) `YOL_HARITASI.md` dosyasındadır (varsa önce onu okuyun: durum özeti, K16–K23
