@@ -80,8 +80,10 @@ npm run test:coverage     # eşik: satır 80, dal 70
   `tests/supply-chain.test.js` etiketle (`@v4`) yazılan eylemi reddeder. SHA'yı `gh api repos/<eylem>/commits/<etiket>`
   ile bulun; güncellemeleri Dependabot PR'ları getirir. Dependabot `undici` ve `express` büyük sürümlerini yok sayar
   (undici 8 Node 22.19+ ister; `express` Express 4 testleri içindir). `engines.node` yükseltilmeden undici 8'e geçilmez.
-- `package.json` `overrides.minimatch` eslint'in açıklı minimatch 10'unu 11'e çeker; eslint kendi bağımlılığını
-  ≥11.0.1'e yükseltene kadar kaldırılmaz. Geliştirme açıklarını `npm audit` (`--omit=dev` olmadan) ile denetleyin.
+- `package.json`'da `overrides` yok (eslint 10.15.0 `minimatch` ^11'i kendisi ister; override 2026-12-04'te kaldırıldı).
+  Yeni bir geliştirme açığında önce kilit dosyası içi yükseltme (`npm update <paket>`), yetmezse `overrides` kullanılır; her
+  durumda `tests/supply-chain.test.js` yama tablosuna satır eklenir. Geliştirme açıklarını `npm audit` (`--omit=dev` olmadan)
+  ile denetleyin.
 - CI (`.github/workflows/ci.yml`): Ubuntu/Windows/macOS × Node 22/24; kapsam eşiği Ubuntu + Node 22 işinde
   denetlenir. macOS'ta geçici dizin bir symlink'tir (`/var` → `/private/var`); yol karşılaştırmalarında `realpath`
   kullanın.
@@ -108,8 +110,6 @@ onay beklenir. **Açık:**
 - **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run`, `id-token: write` yalnız
   `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
   `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
-- **Dependabot:** `dependabot/npm_and_yarn/eslint-10.15.0` dalı açık, değerlendirilmedi (`package.json` `overrides.minimatch`
-  notuna ve `tests/supply-chain.test.js` kurallarına bakarak ele alınır).
 - **Canlı Proje Asistanı/OpenCode:** 2026-11-29'da yalnız tek soru ve tek sentetik görev denendi; gerçek bir proje üzerinde
   OpenCode `plan` modu ve daha büyük hedef denenmedi. Her canlı çağrı için kullanıcıdan ayrıca onay alınır (aşağıdaki notlar).
 - Küçük: model listesi 2026-11-27'de belge/arama özetiyle güncellendi; Google modelleri 2026-11-29'da canlı `models` listesiyle
