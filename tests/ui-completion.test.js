@@ -180,6 +180,19 @@ test('dynamic UI messages and historical status are Turkish', () => {
   assert.equal(run(`lastTestText({}, 'quick')`), 'Bağlantı testi: Yapılmadı');
   assert.match(run(`lastTestText({lastTest:{status:'passed',code:'OK',at:'2026-01-01'} })`), /Başarılı.*Kod: OK/);
 });
+test('translation parameters are inserted literally, without replacement patterns or re-substitution', () => {
+  const { run } = ui();
+  for (const name of ["Ana $' yedek", 'Fiyat $& test', 'Kâr $$ ekibi', 'Ön $` ek']) {
+    assert.equal(
+      run(`t('profiles.delete_confirm', { name: ${JSON.stringify(name)} })`),
+      `${name} profili silinsin mi?`
+    );
+  }
+  assert.equal(
+    run(`t('profiles.this_month', { requests: '{tokens}', tokens: 5 })`),
+    '📊 Bu ay: {tokens} istek · 5 token'
+  );
+});
 test('every literal label key has a Turkish dictionary entry', () => {
   const tr = JSON.parse(fs.readFileSync('public/i18n/tr.json'));
   for (const [, key] of source.matchAll(/\bt\('([^']+)'/g)) {
