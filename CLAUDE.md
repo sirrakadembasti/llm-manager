@@ -122,7 +122,8 @@ onay beklenir. **Açık:**
   `/websites/bailian_console_aliyun_zh_model-studio`); Google modelleri canlı `models` listesiyle doğrulandı (token
   harcamadı). `grok-4.7` belgede yalnız Responses API ile listelenir (Chat Completions ile doğrulanmadı), `deepseek-flash`
   belgede `deepseek-v4-flash` ile birlikte geçer; ikisi de katalogda kalır (not kılavuzun değişiklik özetinde). Bunlar ve MiMo kimlikleri (aracı sayfalar) canlı doğrulanmadı —
-  `scripts/check-catalog.js` anahtar ve onay ister. `deploy-acceptance.yml` systemd/Nginx ve NSSM/IIS servislerini
+  `scripts/check-catalog.js --json` (anahtarsız: yalnız `publicModels` OpenRouter) ve `scripts/live-check.mjs` (anahtar yalnız
+  ortamdan; `--confirm` olmadan istek yok, plan anahtarsız çıkar) kullanılır; model çağrısı kullanıcı onayı ister. `deploy-acceptance.yml` systemd/Nginx ve NSSM/IIS servislerini
   `LLM_TRUST_PROXY=1` ile çalıştırır (Docker işinde ters vekil yoktur, güven kapalı); kabulün sınadığı: hizmet bu ayarla
   açılır ve vekil arkasında çalışır — istemci başına ayrı sayaç etkisi kabulde ölçülmez.
 - **Doğrulanmamış alanlar:** `public/` (proje arayüzü dışında) ve `src/init/` 2026-12-05'te okundu (`public/llm-ui.js` `t()`

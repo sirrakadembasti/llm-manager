@@ -394,6 +394,8 @@ export interface ProviderCatalogEntry {
   readonly streamUsage?: boolean;
   /** OpenAI uyumlu taşıma: düşünme ayarının istek gövdesindeki biçimi. */
   readonly thinkingStyle?: 'reasoning_effort' | 'thinking_object' | 'enable_thinking';
+  /** Model listesi anahtarsız okunabilir (`scripts/check-catalog.js` anahtar yoksa da denetler). */
+  readonly publicModels?: boolean;
   readonly endpoints?: readonly Readonly<{ id?: string; name?: string; baseURL: string; models?: readonly string[] }>[];
 }
 export const PROVIDERS: readonly ProviderCatalogEntry[];
