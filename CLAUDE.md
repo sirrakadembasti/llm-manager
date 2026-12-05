@@ -119,7 +119,7 @@ onay beklenir. **Açık:**
   `LLM_TRUST_PROXY=1` ile çalıştırır (Docker işinde ters vekil yoktur, güven kapalı); kabulün sınadığı: hizmet bu ayarla
   açılır ve vekil arkasında çalışır — istemci başına ayrı sayaç etkisi kabulde ölçülmez.
 - **Doğrulanmamış alanlar:** `public/` (proje arayüzü dışında) ve `src/init/` 2026-12-05'te okundu (`public/llm-ui.js` `t()`
-  parametre yerleştirmesi, `src/init/` giriş dosyası bağlantısı, örnek parola kuralı ve kabuksuz tarayıcı açma düzeltildi);
+  parametre yerleştirmesi ve virgüllü durdurma dizisi girişi, `src/init/` giriş dosyası bağlantısı, örnek parola kuralı ve kabuksuz tarayıcı açma düzeltildi);
   sağlayıcı davranışları
   (bitiş nedenleri, hata gövdeleri, bütçe alt sınırları) belge/arama özetiyle teyit edildi, canlı çağrıyla sınanmadı;
   tek istisna 2026-11-29'da `gemini-4-hydrogen` ile bir kaynaklı sohbet sorusu ve bir sentetik OpenCode görevi (kılavuzdaki

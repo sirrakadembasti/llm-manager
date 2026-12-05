@@ -89,7 +89,7 @@ test('profile management publishes profile choices to the unified assistant and 
     ['temperature', 'input'],
     ['top-p', 'input'],
     ['response-format', 'select'],
-    ['stop', 'input'],
+    ['stop', 'textarea'],
     ['playground-profile', 'select'],
     ['playground-system', 'textarea'],
     ['playground-user', 'textarea'],
@@ -132,9 +132,10 @@ test('profile management publishes profile choices to the unified assistant and 
 
   let savedInput;
   const fakeFetch = async (url, options = {}) => {
-    if (options.method === 'POST' && String(url).endsWith('/profiles')) {
+    if (['POST', 'PUT'].includes(options.method) && /\/profiles(?:\/[^/]+)?$/.test(String(url))) {
       savedInput = JSON.parse(options.body);
-      return { ok: true, status: 200, json: async () => ({ id: 'p-1', ...savedInput }) };
+      const id = String(url).match(/\/profiles\/([^/]+)$/)?.[1] || 'p-1';
+      return { ok: true, status: 200, json: async () => ({ id, ...savedInput }) };
     }
     const u = String(url);
     if (u.endsWith('/catalog')) {
@@ -148,7 +149,7 @@ test('profile management publishes profile choices to the unified assistant and 
           activeId: 'p-1',
           profiles: [
             { id: 'p-1', name: 'Profile One', model: 'gpt-4o' },
-            { id: 'p-2', name: 'Profile Two', model: 'claude-3-7' }
+            { id: 'p-2', name: 'Profile Two', model: 'claude-3-7', stop: ['x,y', 'z'] }
           ]
         })
       };
@@ -211,4 +212,20 @@ test('profile management publishes profile choices to the unified assistant and 
   elements.get('profile-form').trigger('submit');
   await new Promise(r => setTimeout(r, 40));
   assert.deepEqual(savedInput.fallbackProfileIds, []);
+
+  // Durdurma dizileri satır satır girilir: virgül dizinin parçasıdır, boş satırlar atılır.
+  elements.get('stop').value = 'Son, bitti\n\n END \r\nSON';
+  elements.get('profile-form').trigger('submit');
+  await new Promise(r => setTimeout(r, 40));
+  assert.deepEqual(savedInput.stop, ['Son, bitti', 'END', 'SON']);
+
+  // Kayıtlı virgüllü dizi düzenlemede satır başına gösterilir ve yeniden kaydedilince bozulmaz.
+  elements.get('profile-id').value = 'p-2';
+  elements.get('stop').value = '';
+  elements.get('profile-form').trigger('submit');
+  await new Promise(r => setTimeout(r, 40));
+  assert.equal(elements.get('stop').value, 'x,y\nz');
+  elements.get('profile-form').trigger('submit');
+  await new Promise(r => setTimeout(r, 40));
+  assert.deepEqual(savedInput.stop, ['x,y', 'z']);
 });
