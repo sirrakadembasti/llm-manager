@@ -84,6 +84,8 @@ using System.Threading.Tasks;
 using LlmManager;
 class Program {
  static async Task Main() {
+  // Test çıktıyı UTF-8 okur; konsol kod sayfası (ör. 857) Türkçe harfleri bozmasın.
+  Console.OutputEncoding = new System.Text.UTF8Encoding(false);
   foreach(var prompt in new[]{"content","text","invalid","null","failure","cancel"}) {
    try {
     var token = prompt == "cancel" ? new CancellationToken(true) : CancellationToken.None;
