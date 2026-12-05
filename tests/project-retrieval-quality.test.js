@@ -320,3 +320,14 @@ test('a question naming only the file still excerpts it from the top', () => {
   assert.equal(context.sources[0].startLine, 1);
   assert.match(context.text, /\n1\| const value0 = 0;/);
 });
+
+test('when two lines match the same number of distinct terms, the excerpt starts at the earliest line', () => {
+  const file = largeFile('src/limits.js', {
+    100: 'const first = checkStopLimit(stop, limit);',
+    500: 'const second = checkStopLimit(stop, limit);'
+  });
+  const { context } = retrieveProjectContext({ files: [file] }, 'stop limit nerede?');
+  assert.equal(context.sources[0].startLine, 90);
+  assert.match(context.text, /\n100\| const first = checkStopLimit\(stop, limit\);/);
+  assert.doesNotMatch(context.text, /\n500\|/);
+});
