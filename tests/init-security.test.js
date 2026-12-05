@@ -4,6 +4,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initLLMProject } from '../src/init.js';
+import * as probe from '../src/init/probe.js';
+
+test('browser opener passes the address as a single argument without a shell', () => {
+  const url = 'http://127.0.0.1:8010/llm?a="x"&calc|y';
+  for (const platform of ['win32', 'darwin', 'linux']) {
+    const { command, args, options } = probe.browserCommand(url, platform);
+    assert.deepEqual(args, [new URL(url).href]);
+    assert.equal(options.shell, false);
+    assert.equal(command, { win32: 'explorer.exe', darwin: 'open', linux: 'xdg-open' }[platform]);
+  }
+  for (const unsafe of ['file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'not a url']) {
+    assert.throws(() => probe.browserCommand(unsafe, 'win32'));
+  }
+});
 
 for (const scenario of [
   'express',

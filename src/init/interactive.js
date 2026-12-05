@@ -145,6 +145,10 @@ export async function runInteractiveInit({
       force,
       journal
     });
+    if (initRes.examplePasswordIgnored)
+      logger(
+        '.env.example içindeki LLM_ADMIN_PASSWORD kısa veya yer tutucu gibi göründüğü için kullanılmadı; rastgele parola üretildi.'
+      );
     const writtenEnv = readEnv(path.join(cwd, '.env'));
     password = writtenEnv.LLM_ADMIN_PASSWORD;
     logger(

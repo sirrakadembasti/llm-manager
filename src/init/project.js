@@ -162,6 +162,8 @@ export function initLLMProject({
   }
   const compiled = COMPILED_HOSTS.includes(type);
   const origins = ['spa', 'tauri'].includes(type) ? resolveInitOrigins(cwd, allowedOrigins) : '';
+  const examplePasswordIgnored =
+    password === undefined && !env.LLM_ADMIN_PASSWORD && integration.examplePasswordIgnored;
   password ??= env.LLM_ADMIN_PASSWORD || integration.examplePassword || crypto.randomBytes(18).toString('base64url');
   const token = env.LLM_CHAT_TOKENS || crypto.randomBytes(24).toString('base64url');
   journal.capture(envPath);
@@ -231,6 +233,7 @@ export function initLLMProject({
     pagePath: integration.pagePath,
     apiPath: integration.apiPath,
     authMode: integration.authMode,
+    ...(examplePasswordIgnored ? { examplePasswordIgnored: true } : {}),
     ...(target ? { targetFramework: target.targetFramework, targetFamily: target.targetFamily } : {})
   };
 }

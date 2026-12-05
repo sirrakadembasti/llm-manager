@@ -119,13 +119,14 @@ onay beklenir. **Açık:**
   `LLM_TRUST_PROXY=1` ile çalıştırır (Docker işinde ters vekil yoktur, güven kapalı); kabulün sınadığı: hizmet bu ayarla
   açılır ve vekil arkasında çalışır — istemci başına ayrı sayaç etkisi kabulde ölçülmez.
 - **Doğrulanmamış alanlar:** `public/` (proje arayüzü dışında) ve `src/init/` 2026-12-05'te okundu (`public/llm-ui.js` `t()`
-  parametre yerleştirmesi ve `src/init/` giriş dosyası bağlantısı düzeltildi; init'te hedef `.env.example` parolasını kullanma
-  ve kabukla tarayıcı açma kullanıcı kararı bekler); sağlayıcı davranışları
+  parametre yerleştirmesi, `src/init/` giriş dosyası bağlantısı, örnek parola kuralı ve kabuksuz tarayıcı açma düzeltildi);
+  sağlayıcı davranışları
   (bitiş nedenleri, hata gövdeleri, bütçe alt sınırları) belge/arama özetiyle teyit edildi, canlı çağrıyla sınanmadı;
   tek istisna 2026-11-29'da `gemini-4-hydrogen` ile bir kaynaklı sohbet sorusu ve bir sentetik OpenCode görevi (kılavuzdaki
   "Gerçek model/OpenCode denemesi" satırları; genel kanıt değil).
 - Kullanıcının daha önce verdiği kararlar bu oturumda belgelendi (ör. `ask()`/`stream()` HTTP kotasından muaf, yedek parolası
-  en az 12 karakter, `trustProxy` varsayılan kapalı); çelişen bir değişiklik yapmadan önce kılavuzun değişiklik özetine bakın.
+  en az 12 karakter, `trustProxy` varsayılan kapalı, hedef `.env.example` parolası yalnız 12+ karakter ve yer tutucu değilse
+  kullanılır — 2026-12-05); çelişen bir değişiklik yapmadan önce kılavuzun değişiklik özetine bakın.
 
 ### Yapılan işlerden bilinmesi gerekenler (2026-11-27/29)
 

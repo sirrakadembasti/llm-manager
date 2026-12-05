@@ -62,6 +62,8 @@ export interface InitProjectResult {
   apiPath: string;
   authMode: 'basic' | 'host';
   journal: ChangeJournal;
+  /** Hedef `.env.example` parolası kısa (12 karakterden az) veya yer tutucu gibi göründüğü için kullanılmadıysa `true`. */
+  examplePasswordIgnored?: true;
   targetFramework?: string;
   targetFamily?: 'modern' | 'netfx' | 'unknown';
 }

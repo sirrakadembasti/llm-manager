@@ -1,4 +1,4 @@
-import { exec } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,18 +6,19 @@ import { pathToFileURL } from 'node:url';
 import { PKG } from './project.js';
 import { loadStandaloneServer } from './standalone.js';
 import { readEnv } from '../envFile.js';
+// Adres kabuk olmadan tek argüman olarak verilir; Windows'ta `cmd` argümanları yeniden ayrıştırdığı için explorer.exe kullanılır.
+export function browserCommand(url, platform = process.platform) {
+  const parsed = new URL(url);
+  if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Yalnız http/https adresi açılabilir.');
+  const command = platform === 'win32' ? 'explorer.exe' : platform === 'darwin' ? 'open' : 'xdg-open';
+  return { command, args: [parsed.href], options: { shell: false, detached: true, stdio: 'ignore' } };
+}
 function openDefaultBrowser(url) {
   try {
-    const command =
-      process.platform === 'win32'
-        ? `cmd /c start "" "${url}"`
-        : process.platform === 'darwin'
-          ? `open "${url}"`
-          : `xdg-open "${url}"`;
-    const child = exec(command, () => {});
-    if (child && typeof child.unref === 'function') {
-      child.unref();
-    }
+    const { command, args, options } = browserCommand(url);
+    const child = spawn(command, args, options);
+    child.on('error', () => {});
+    child.unref();
     return true;
   } catch {
     return false;
