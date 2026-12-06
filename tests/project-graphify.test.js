@@ -72,6 +72,23 @@ test('Graphify adapter invokes code-only extraction on a clean copy with isolate
   assert.equal(result.nodes[0].line, 1);
 });
 
+test('Graphify starts in an empty directory so target modules cannot shadow the tool', async t => {
+  // `python -m graphify` puts the working directory first on sys.path: a target
+  // graphify.py in the staged copy would otherwise run instead of the tool.
+  const runner = await fixture(
+    t,
+    `const fs=require('node:fs'),path=require('node:path'),args=process.argv.slice(2);const cwd=process.cwd();
+    if(fs.readdirSync(cwd).length)process.exit(5);
+    if(path.relative(args[1],cwd).split(path.sep)[0]!=='..')process.exit(6);
+    const out=path.join(args[args.indexOf('--out')+1],'graphify-out');fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'graph.json'),'{"nodes":[],"links":[]}');`
+  );
+  const files = [
+    { path: 'graphify.py', content: 'raise SystemExit(9)' },
+    { path: 'src/app.py', content: 'x = 1' }
+  ];
+  assert.equal((await runGraphify({ files, ...runner })).status, 'ready');
+});
+
 test('Graphify accepts results when the temporary directory is reached through a link or short name', async t => {
   // macOS exposes /var through /private/var and Windows runners use 8.3 TEMP
   // names; the workspace must compare real paths in both cases.

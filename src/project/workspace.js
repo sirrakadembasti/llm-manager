@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { projectPath, hasProjectSecret, projectError, isWithin } from './policy.js';
 
+// Read from the directory OpenCode starts in, before its permission policy applies: Bun runtime config
+// (preload) and OpenCode project config. Target copies of these never reach the engine's working directory.
+export const ENGINE_START_FILES = new Set(['bunfig.toml', '.bunfig.toml', 'opencode.json', 'opencode.jsonc']);
+
 export async function createProjectWorkspace(files) {
   // Resolve links and short names (macOS /var → /private/var, Windows 8.3
   // TEMP) so containment checks against realpath() results stay exact.
