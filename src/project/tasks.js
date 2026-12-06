@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { createProjectWorkspace } from './workspace.js';
+import { createProjectWorkspace, ENGINE_START_FILES } from './workspace.js';
 import { createProjectFiles } from './files.js';
 import { analyzeProject } from './analyze.js';
 import { projectRetrievalMode, retrieveProjectContext } from './retrieval.js';
@@ -137,7 +137,10 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
     });
     const profile = await getActiveProfile();
     if (!profile) throw projectError('ACTIVE_PROFILE_MISSING', 'Önce bir profil etkinleştirin.');
-    const workspace = await createProjectWorkspace(before.files);
+    // Root runtime/engine config from the target would act at engine start-up; the copy and the proposal
+    // baseline both leave it out, so it is neither loaded nor proposed as a deletion.
+    const staged = before.files.filter(file => !ENGINE_START_FILES.has(file.path));
+    const workspace = await createProjectWorkspace(staged);
     let relay;
     let retained = false;
     try {
@@ -189,7 +192,7 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
         );
       }
       const newPaths = new Set(after.files.map(f => f.path));
-      for (const file of before.files) {
+      for (const file of staged) {
         if (newPaths.has(file.path)) continue;
         const exists = await fs.lstat(path.join(workspace.root, ...file.path.split('/'))).catch(error => {
           if (error.code !== 'ENOENT') throw error;
@@ -197,7 +200,7 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
         });
         if (exists) await stagedReader.read(file.path, { signal });
       }
-      const proposal = await changes.prepare(before.files, after.files);
+      const proposal = await changes.prepare(staged, after.files);
       if (body.mode === 'plan' && proposal.files.length) {
         changes.discard(proposal.id);
         throw projectError('PROJECT_PLAN_WROTE', 'Plan görevi dosya değiştirdiği için sonuç reddedildi.', 409);

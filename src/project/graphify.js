@@ -33,6 +33,10 @@ export async function runGraphify({
   if (!command) return { status: 'unavailable', nodes: [], links: [] };
   const workspace = await createProjectWorkspace(files);
   try {
+    // `python -m` puts the working directory first on sys.path; starting in an
+    // empty directory keeps a target graphify.py from replacing the tool.
+    const cwd = path.join(workspace.directory, 'cwd');
+    await fs.mkdir(cwd);
     const result = await runProjectProcess({
       command,
       args: [
@@ -45,7 +49,7 @@ export async function runGraphify({
         '--out',
         path.join(workspace.directory, 'result')
       ],
-      cwd: workspace.root,
+      cwd,
       env: workspace.env,
       timeoutMs,
       signal
