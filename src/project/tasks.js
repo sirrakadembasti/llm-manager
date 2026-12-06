@@ -167,10 +167,27 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
         signal
       });
       signal?.throwIfAborted();
+      // The staged copy starts without `.git`; one written by the engine could carry a config (core.fsmonitor)
+      // that git runs during the scan below, before anyone approved anything.
+      if (await fs.lstat(path.join(workspace.root, '.git')).catch(() => null))
+        throw projectError('PROJECT_ENGINE_HIDDEN_PATH', 'Motor geçici kopyada .git oluşturdu; görev reddedildi.', 409);
       const stagedReader = createProjectFiles({ root: workspace.root, ...scanLimits });
       const after = await stagedReader.scan({ signal });
       if (after.partial)
         throw projectError('PROJECT_SCAN_INCOMPLETE', 'Hazırlanan değişiklik tarama sınırını aşıyor.', 409);
+      // The staged copy holds only files that passed the filter, so an excluded directory (node_modules, .venv…)
+      // was written by the engine. The reviewer never sees it, yet an approved command could run it.
+      if (after.exclusionCounts?.directory) {
+        const hidden = after.exclusions
+          .filter(item => item.reason === 'directory')
+          .map(item => item.path)
+          .slice(0, 5);
+        throw projectError(
+          'PROJECT_ENGINE_HIDDEN_PATH',
+          `Motor geçici kopyada gösterilemeyen klasör oluşturdu (${hidden.join(', ') || 'gizli yol'}); görev reddedildi.`,
+          409
+        );
+      }
       const newPaths = new Set(after.files.map(f => f.path));
       for (const file of before.files) {
         if (newPaths.has(file.path)) continue;
@@ -190,9 +207,9 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
         stagedRevision: after.revision,
         mode: body.mode,
         content: engine.content,
-        // The staged copy only holds files that passed the filter, so every non-directory
-        // exclusion in the second scan is something the engine created.
-        skippedFiles: after.exclusions.filter(item => item.reason !== 'directory'),
+        // The staged copy only holds files that passed the filter, so every exclusion in the second scan is
+        // something the engine created (directories were refused above).
+        skippedFiles: after.exclusions,
         skippedFilesTruncated: Boolean(after.exclusionsTruncated),
         createdAt: new Date().toISOString(),
         engineVersion: engine.version,

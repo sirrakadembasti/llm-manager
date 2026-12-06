@@ -1,10 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+// The scanned tree may hold a repository config nobody reviewed; never let it start a filesystem-monitor command.
+export const GIT_SAFE = ['-c', 'core.fsmonitor=false'];
+
 export async function gitIgnoredPaths(root, paths) {
   const { spawn } = await import('node:child_process');
   return await new Promise(resolve => {
-    const child = spawn('git', ['check-ignore', '--no-index', '--stdin', '-z'], {
+    const child = spawn('git', [...GIT_SAFE, 'check-ignore', '--no-index', '--stdin', '-z'], {
       cwd: root,
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore']

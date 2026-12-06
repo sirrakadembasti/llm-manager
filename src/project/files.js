@@ -12,7 +12,7 @@ import {
   skipDirectory,
   diagnosticProjectPath
 } from './policy.js';
-import { isProjectIgnored, gitIgnoredPaths } from './ignore.js';
+import { isProjectIgnored, gitIgnoredPaths, GIT_SAFE } from './ignore.js';
 
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -117,7 +117,7 @@ export function createProjectFiles({
       const exec = promisify((await import('node:child_process')).execFile);
       const { stdout } = await exec(
         'git',
-        ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'],
+        [...GIT_SAFE, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'],
         {
           cwd: base,
           encoding: 'utf8',
@@ -132,7 +132,7 @@ export function createProjectFiles({
       try {
         const { stdout: ignored } = await exec(
           'git',
-          ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', '.'],
+          [...GIT_SAFE, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', '.'],
           { cwd: base, encoding: 'utf8', timeout: 5000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, signal }
         );
         for (const item of ignored.split('\0').filter(Boolean)) {
