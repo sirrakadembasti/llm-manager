@@ -117,6 +117,21 @@ test('the post-engine scan does not run a git hook the engine wrote into the sta
   assert.equal(await exists(marker), false, 'git ran the engine-written core.fsmonitor hook before any approval');
 });
 
+// Windows looks up a bare `git` in the working directory before PATH, so a git executable the engine leaves in
+// the staged root could run on the post-engine scan before anyone approved anything.
+test('a git executable the engine wrote into the staged root is refused before the post-engine scan', async t => {
+  for (const name of ['git.exe', 'Git.COM', 'git.cmd', 'git']) {
+    const { dir, root } = await fixture(t);
+    const engine = await fakeEngine(dir, [
+      ['server.js', "app.get('/orders', updatedHandler);\n"],
+      [name, 'MZ']
+    ]);
+    const prepared = await prepareChange(assistantFor(t, root, engine, {}));
+    assert.equal(prepared.status, 409, `engine-written ${name} was not refused`);
+    assert.equal(prepared.body.code, 'PROJECT_ENGINE_HIDDEN_PATH');
+  }
+});
+
 test('scanning a project never runs a core.fsmonitor command from its repository config', async t => {
   const { dir, root, marker } = await fixture(t);
   await fs.mkdir(path.join(root, '.git', 'objects'), { recursive: true });

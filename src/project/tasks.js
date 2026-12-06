@@ -174,6 +174,14 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
       // that git runs during the scan below, before anyone approved anything.
       if (await fs.lstat(path.join(workspace.root, '.git')).catch(() => null))
         throw projectError('PROJECT_ENGINE_HIDDEN_PATH', 'Motor geçici kopyada .git oluşturdu; görev reddedildi.', 409);
+      // Windows resolves a bare `git` in the working directory before PATH: a git executable left in the staged
+      // root would run on the scan below.
+      if ((await fs.readdir(workspace.root)).some(name => /^git(\.(exe|com|bat|cmd))?$/i.test(name)))
+        throw projectError(
+          'PROJECT_ENGINE_HIDDEN_PATH',
+          'Motor geçici kopyanın köküne git adlı bir dosya yazdı; görev reddedildi.',
+          409
+        );
       const stagedReader = createProjectFiles({ root: workspace.root, ...scanLimits });
       const after = await stagedReader.scan({ signal });
       if (after.partial)
