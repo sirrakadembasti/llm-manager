@@ -12,7 +12,7 @@ import {
   skipDirectory,
   diagnosticProjectPath
 } from './policy.js';
-import { isProjectIgnored, gitIgnoredPaths, GIT_SAFE, gitEnv } from './ignore.js';
+import { isProjectIgnored, gitIgnoredPaths, gitCommand, GIT_SAFE, gitEnv } from './ignore.js';
 
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -115,11 +115,12 @@ export function createProjectFiles({
     };
     let candidates;
     let gitAware = false;
-    if (git)
+    const gitBin = git ? await gitCommand() : null;
+    if (gitBin)
       try {
         const exec = promisify((await import('node:child_process')).execFile);
         const { stdout } = await exec(
-          'git',
+          gitBin,
           [...GIT_SAFE, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'],
           {
             cwd: base,
@@ -135,7 +136,7 @@ export function createProjectFiles({
         gitAware = true;
         try {
           const { stdout: ignored } = await exec(
-            'git',
+            gitBin,
             [...GIT_SAFE, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', '.'],
             {
               cwd: base,
