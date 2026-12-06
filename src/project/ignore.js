@@ -6,13 +6,15 @@ import path from 'node:path';
 export const GIT_SAFE = ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never'];
 export const gitEnv = () => ({ ...process.env, GIT_NO_LAZY_FETCH: '1' });
 
-export async function gitIgnoredPaths(root, paths) {
+export async function gitIgnoredPaths(root, paths, { signal } = {}) {
+  signal?.throwIfAborted();
   const { spawn } = await import('node:child_process');
-  return await new Promise(resolve => {
+  return await new Promise((resolve, reject) => {
     const child = spawn('git', [...GIT_SAFE, 'check-ignore', '--no-index', '--stdin', '-z'], {
       cwd: root,
       env: gitEnv(),
       windowsHide: true,
+      signal,
       stdio: ['pipe', 'pipe', 'ignore']
     });
     let output = '',
@@ -27,9 +29,10 @@ export async function gitIgnoredPaths(root, paths) {
       else output += chunk.toString();
     });
     child.stdin.on('error', () => {});
-    child.once('error', () => {
+    child.once('error', error => {
       clearTimeout(timer);
-      resolve(null);
+      if (error.name === 'AbortError') reject(error);
+      else resolve(null);
     });
     child.once('close', code => {
       clearTimeout(timer);
@@ -64,9 +67,10 @@ function glob(pattern) {
 
 // Conservatively apply directory-local ignore files even when Git is unavailable.
 // Git's own traversal remains authoritative when the source is a working tree.
-export async function isProjectIgnored(root, relativePath, { git = true } = {}) {
+export async function isProjectIgnored(root, relativePath, { git = true, signal } = {}) {
+  signal?.throwIfAborted();
   if (git) {
-    const ignored = await gitIgnoredPaths(root, [relativePath]);
+    const ignored = await gitIgnoredPaths(root, [relativePath], { signal });
     if (ignored) return ignored.has(relativePath);
   }
   const parts = relativePath.split('/');

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createProjectAssistant } from '../src/project/index.js';
 import * as ignore from '../src/project/ignore.js';
+import { createProjectFiles } from '../src/project/files.js';
+import { createProjectWorkspace } from '../src/project/workspace.js';
 
 // The staged copy is model-writable (OpenCode `edit` in change mode). These tests play the engine with a fake
 // OpenCode server that writes files a reviewer never sees, and check that nothing runs them on the host.
@@ -118,6 +120,58 @@ test('the post-engine scan does not run a git hook the engine wrote into the sta
   await prepareChange(assistant);
   // Nothing was approved yet: no command from the staged copy may have run.
   assert.equal(await exists(marker), false, 'git ran the engine-written core.fsmonitor hook before any approval');
+});
+
+// The reviewer sees engine-created files the rescan excluded only by name; an approved command must not run them.
+test('an approved command does not run while the engine left files the reviewer sees only by name', async t => {
+  const { dir, root, marker } = await fixture(t);
+  const engine = await fakeEngine(dir, [
+    ['server.js', "app.get('/orders', updatedHandler);\n"],
+    ['test.js', "require('./helper');\n"],
+    // Extension-less: excluded as an unsupported type, yet `require('./helper')` loads it.
+    ['helper', `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran');\n`]
+  ]);
+  const assistant = assistantFor(t, root, engine, { test: { command: process.execPath, args: ['test.js'] } });
+  const prepared = await prepareChange(assistant);
+  assert.equal(prepared.status, 200, JSON.stringify(prepared.body));
+  const ran = await assistant.handle({
+    method: 'POST',
+    path: `/project/tasks/${prepared.body.id}/commands/test`,
+    body: { approved: true, revision: prepared.body.revision }
+  });
+  assert.equal(await exists(marker), false, 'the approved command ran a file the reviewer only saw by name');
+  assert.equal(ran.status, 409);
+  assert.equal(ran.body.code, 'PROJECT_ENGINE_HIDDEN_PATH');
+});
+
+// Windows (libuv) searches the working directory before PATH for a bare command name.
+test('scanning a project never runs a git executable placed in its root', async t => {
+  const { root } = await fixture(t);
+  await promisify(execFile)('git', ['init', '--quiet'], { cwd: root });
+  await fs.writeFile(path.join(root, 'git.exe'), 'MZ');
+  await fs.writeFile(path.join(root, 'git.com'), 'MZ');
+  const scan = await createProjectFiles({ root }).scan();
+  assert.equal(scan.gitAware, true, 'the scan ran the planted git and fell back to a directory walk');
+});
+
+test('a cancelled scan does not wait for git check-ignore', async t => {
+  const { root } = await fixture(t);
+  await assert.rejects(
+    ignore.isProjectIgnored(root, 'server.js', { signal: AbortSignal.abort() }),
+    error => error.name === 'AbortError'
+  );
+});
+
+test('disposing a workspace survives a process that briefly keeps its directory busy', async () => {
+  const workspace = await createProjectWorkspace([]);
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1500)'], { cwd: workspace.root });
+  await new Promise(resolve => child.once('spawn', resolve));
+  try {
+    await workspace.dispose();
+  } finally {
+    child.kill();
+  }
+  assert.equal(await exists(workspace.directory), false);
 });
 
 // Windows looks up a bare `git` in the working directory before PATH, so a git executable the engine leaves in

@@ -256,6 +256,14 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
         409
       );
     await changes.verify(id);
+    // Files the rescan excluded (unsupported type, secret, size, ignored…) stay in the copy but the reviewer sees
+    // only their names; a command could still load them (e.g. `require('./helper')`).
+    if (entry.skippedFiles?.length || entry.skippedFilesTruncated)
+      throw projectError(
+        'PROJECT_ENGINE_HIDDEN_PATH',
+        'Motor onay ekranında yalnız adıyla görünen dosyalar oluşturdu; doğrulama komutu bunları çalıştırabileceği için çalıştırılmadı.',
+        409
+      );
     const stagedReader = createProjectFiles({ root: entry.workspace.root, ...scanLimits, git: false });
     if ((await stagedReader.scan({ signal })).revision !== entry.stagedRevision)
       throw projectError('PROJECT_CONFLICT', 'Geçici kaynak kopyası değişti; görevi yeniden hazırlayın.', 409);

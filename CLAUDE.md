@@ -134,8 +134,8 @@ yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden ba
 Yeni iş seçilirse CLAUDE.md "Git akışı"ndaki sırayla yürütülür ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup
 onay beklenir. **Açık:**
 
-- **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run`, `id-token: write` yalnız
-  `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
+- **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run` yalnız `verify` işinde koşar,
+  `id-token: write` ve `npm-publish` ortamı yalnız gerçek yayında çalışan `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
   `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
 - **Canlı Proje Asistanı/OpenCode:** 2026-11-29'da tek soru ve tek sentetik görev; 2026-12-05'te bu deponun klonunda bir
   kaynaklı sohbet sorusu ve bir OpenCode `plan` görevi (7 istek, ~162 bin giriş token) denendi; bulunan getirme hatası (adıyla anılan

@@ -57,7 +57,7 @@ export function createProjectFiles({
   async function read(relativePath, { signal, gitChecked = false, masked = false } = {}) {
     signal?.throwIfAborted();
     const absolute = await resolveFile(relativePath);
-    if (await isProjectIgnored(await rootPath(), relativePath, { git: git && !gitChecked })) {
+    if (await isProjectIgnored(await rootPath(), relativePath, { git: git && !gitChecked, signal })) {
       throw projectError('PROJECT_PATH_DENIED', 'Git tarafından dışlanan dosya bağlama alınmaz.', 403, 'ignored');
     }
     const handle = await fs.open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
@@ -210,7 +210,7 @@ export function createProjectFiles({
     let partial = walkLimited;
     // limited: sayı/toplam/gezinti sınırı kaynak atladı. Yalnız tek dosya boyutu aşıldığında false kalır.
     let limited = walkLimited;
-    const gitIgnored = git && candidates.length ? await gitIgnoredPaths(base, candidates) : new Set();
+    const gitIgnored = git && candidates.length ? await gitIgnoredPaths(base, candidates, { signal }) : new Set();
     for (const name of candidates) {
       signal?.throwIfAborted();
       try {

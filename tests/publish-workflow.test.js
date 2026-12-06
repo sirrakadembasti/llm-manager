@@ -33,6 +33,15 @@ test('only the publish job may request an OIDC token and the default permission 
   assert.doesNotMatch(text, /contents:\s*write/);
 });
 
+// A dry run from any branch must not enter the npm-publish environment or receive an OIDC token.
+test('a dry run never reaches the publish job, its environment or its OIDC token', () => {
+  const condition = job('publish').match(/^ {4}if:\s*(.+)$/m)?.[1] ?? '';
+  assert.match(condition, /!inputs\.dry_run/);
+  assert.match(condition, /github\.ref\s*==\s*'refs\/heads\/main'/);
+  assert.doesNotMatch(condition, /\|\|/);
+  assert.match(job('verify'), /npm publish --dry-run\b/, 'the dry run happens in the verification job');
+});
+
 test('publish waits for verification and runs in a protected environment', () => {
   assert.match(job('publish'), /needs:\s*verify/);
   assert.match(job('publish'), /environment:\s*npm-publish/);
