@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createProjectAssistant } from '../src/project/index.js';
+import * as ignore from '../src/project/ignore.js';
 
 // The staged copy is model-writable (OpenCode `edit` in change mode). These tests play the engine with a fake
 // OpenCode server that writes files a reviewer never sees, and check that nothing runs them on the host.
@@ -130,6 +133,35 @@ test('a git executable the engine wrote into the staged root is refused before t
     assert.equal(prepared.status, 409, `engine-written ${name} was not refused`);
     assert.equal(prepared.body.code, 'PROJECT_ENGINE_HIDDEN_PATH');
   }
+});
+
+// The staged copy has no `.git` by construction, so git would walk up to whatever repository holds TEMP and
+// apply its ignore rules (and config) to the engine's output.
+test('the staged copy is scanned without git even when the temporary folder sits inside a repository', async t => {
+  const { dir, root } = await fixture(t);
+  const engine = await fakeEngine(dir, [['server.js', "app.get('/orders', updatedHandler);\n"]]);
+  const outer = path.join(dir, 'outer');
+  await fs.mkdir(path.join(outer, 'tmp'), { recursive: true });
+  await promisify(execFile)('git', ['init', '--quiet'], { cwd: outer });
+  await fs.writeFile(path.join(outer, '.gitignore'), '*\n');
+  const saved = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };
+  for (const key of Object.keys(saved)) process.env[key] = path.join(outer, 'tmp');
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  });
+  const prepared = await prepareChange(assistantFor(t, root, engine, {}));
+  assert.equal(prepared.status, 200, JSON.stringify(prepared.body));
+  assert.deepEqual(
+    prepared.body.files.map(file => file.path),
+    ['server.js']
+  );
+});
+
+test('scan-time git never fetches or starts a transport from the scanned repository config', () => {
+  assert.ok(ignore.GIT_SAFE.join(' ').includes('protocol.allow=never'), ignore.GIT_SAFE.join(' '));
+  assert.equal(ignore.gitEnv?.().GIT_NO_LAZY_FETCH, '1');
 });
 
 test('scanning a project never runs a core.fsmonitor command from its repository config', async t => {

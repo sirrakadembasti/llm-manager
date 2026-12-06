@@ -182,7 +182,7 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
           'Motor geçici kopyanın köküne git adlı bir dosya yazdı; görev reddedildi.',
           409
         );
-      const stagedReader = createProjectFiles({ root: workspace.root, ...scanLimits });
+      const stagedReader = createProjectFiles({ root: workspace.root, ...scanLimits, git: false });
       const after = await stagedReader.scan({ signal });
       if (after.partial)
         throw projectError('PROJECT_SCAN_INCOMPLETE', 'Hazırlanan değişiklik tarama sınırını aşıyor.', 409);
@@ -256,7 +256,7 @@ export function createProjectTasks({ reader, options, getActiveProfile, networkO
         409
       );
     await changes.verify(id);
-    const stagedReader = createProjectFiles({ root: entry.workspace.root, ...scanLimits });
+    const stagedReader = createProjectFiles({ root: entry.workspace.root, ...scanLimits, git: false });
     if ((await stagedReader.scan({ signal })).revision !== entry.stagedRevision)
       throw projectError('PROJECT_CONFLICT', 'Geçici kaynak kopyası değişti; görevi yeniden hazırlayın.', 409);
     const result = await runProjectCommand({
