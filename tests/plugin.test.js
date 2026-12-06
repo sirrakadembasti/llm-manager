@@ -494,3 +494,52 @@ test('initLLMProject auto-detects project type and scaffolds ready-to-use files 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('Express host requireAuth that sets no req.user does not grant admin chat overrides', async () => {
+  const profiles = {
+    a: {
+      id: 'a',
+      name: 'A',
+      provider: 'custom',
+      transport: 'openai',
+      model: 'm',
+      baseURL: 'https://a.example/v1',
+      apiKey: 'k'
+    },
+    b: {
+      id: 'b',
+      name: 'B',
+      provider: 'custom',
+      transport: 'openai',
+      model: 'm',
+      baseURL: 'https://b.example/v1',
+      apiKey: 'k'
+    }
+  };
+  const calls = [];
+  const app = express();
+  mountLLMManagement(app, {
+    store: { get: async id => profiles[id] ?? null, getActive: async () => profiles.a, list: async () => [] },
+    // A host that authenticates but does not describe the user (no req.user).
+    requireAuth: (_req, _res, next) => next(),
+    generate: async (_messages, profile) => {
+      calls.push({ id: profile.id, maxOutputTokens: profile.maxOutputTokens });
+      return 'OK';
+    }
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/llm/chat`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-llm-csrf': '1' },
+      body: JSON.stringify({ prompt: 'x', profileId: 'b', maxOutputTokens: 32768 })
+    });
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].id, 'a');
+    assert.notEqual(calls[0].maxOutputTokens, 32768);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

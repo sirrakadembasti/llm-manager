@@ -253,7 +253,8 @@ export function mountLLMManagement(
         path: req.path,
         query: req.query,
         body: req.body,
-        principal: req.user,
+        // A host requireAuth that sets no req.user is an authenticated non-admin, not the trusted in-process caller.
+        principal: req.user ?? { isAdmin: false, kind: 'host' },
         requestId: req.requestId,
         clientKey: req.ip,
         signal: abortController.signal
