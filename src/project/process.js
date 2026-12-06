@@ -27,6 +27,20 @@ export async function stopProjectProcess(child) {
   }
 }
 
+// 'close' waits for every holder of the child's stdout/stderr. A descendant that escaped the tree kill (setsid,
+// re-parented on Windows) can hold them forever, so once the child itself has exited, wait briefly and then close
+// our ends of the pipes.
+export function releaseStdioAfterExit(child, graceMs = 2000) {
+  child.once('exit', () => {
+    const timer = setTimeout(() => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    }, graceMs);
+    timer.unref();
+    child.once('close', () => clearTimeout(timer));
+  });
+}
+
 export async function runProjectProcess({
   command,
   args = [],
@@ -50,6 +64,7 @@ export async function runProjectProcess({
       detached: process.platform !== 'win32',
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    releaseStdioAfterExit(child);
     let output = '',
       bytes = 0,
       failure;

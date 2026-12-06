@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
-import { stopProjectProcess } from './process.js';
+import { stopProjectProcess, releaseStdioAfterExit } from './process.js';
 import { projectError } from './policy.js';
 
 export async function resolveOpenCode(configured) {
@@ -99,6 +99,7 @@ export async function runOpenCode({
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe']
   });
+  releaseStdioAfterExit(child);
   const exited = new Promise(resolve => child.once('close', resolve));
   const onAbort = () => {
     void stopProjectProcess(child);
@@ -118,10 +119,14 @@ export async function runOpenCode({
       combined.addEventListener('abort', startupAbort, { once: true });
       const collect = chunk => {
         output = (output + chunk.toString()).slice(-4096);
-        if (output.includes('opencode server listening on')) {
+        const ready = /opencode server listening on http:\/\/([\d.]+):(\d+)/.exec(output);
+        if (ready) {
           clearTimeout(timer);
           combined.removeEventListener('abort', startupAbort);
-          resolve();
+          // The port was free when probed, not reserved: talk only to the address our own engine reports, so
+          // a listener that took the port in between never receives the password or the prompt.
+          if (ready[1] === '127.0.0.1' && Number(ready[2]) === port) resolve();
+          else reject(projectError('PROJECT_ENGINE_FAILED', 'OpenCode beklenen yerel adreste başlamadı.', 502));
         }
       };
       child.stdout.on('data', collect);

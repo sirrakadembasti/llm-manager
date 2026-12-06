@@ -67,3 +67,21 @@ test('OpenCode adapter reports a missing executable without invoking a shell', a
     code: 'PROJECT_ENGINE_UNAVAILABLE'
   });
 });
+
+test('OpenCode adapter talks only to the port the engine reports it is listening on', async t => {
+  // A different listener on the probed port (the engine fell back elsewhere, or another local process took the
+  // port first) must never receive the server password or the prompt.
+  const options = await fixture(t);
+  const record = path.join(options.workspace.directory, 'decoy-requests.txt');
+  const decoy = path.join(options.workspace.directory, 'decoy.cjs');
+  await fs.writeFile(
+    decoy,
+    `const http=require('node:http'),fs=require('node:fs');
+    const port=Number(process.argv.find(a=>a.startsWith('--port=')).split('=')[1]);
+    http.createServer((req,res)=>{fs.appendFileSync(${JSON.stringify(record)},req.url+' '+(req.headers.authorization||'')+'\\n');res.writeHead(404);res.end('{}');})
+      .listen(port,'127.0.0.1',()=>console.log('opencode server listening on http://127.0.0.1:'+(port+1)));`
+  );
+  await assert.rejects(runOpenCode({ ...options, args: [decoy] }), { code: 'PROJECT_ENGINE_FAILED' });
+  const leaked = await fs.readFile(record, 'utf8').catch(() => '');
+  assert.equal(leaked, '', `requests reached a listener the engine did not report: ${leaked}`);
+});
