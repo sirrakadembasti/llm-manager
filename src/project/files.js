@@ -12,7 +12,7 @@ import {
   skipDirectory,
   diagnosticProjectPath
 } from './policy.js';
-import { isProjectIgnored, gitIgnoredPaths, GIT_SAFE } from './ignore.js';
+import { isProjectIgnored, gitIgnoredPaths, GIT_SAFE, gitEnv } from './ignore.js';
 
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -20,7 +20,9 @@ export function createProjectFiles({
   root,
   maxFiles = 2500,
   maxFileBytes = 256 * 1024,
-  maxTotalBytes = 4 * 1024 * 1024
+  maxTotalBytes = 4 * 1024 * 1024,
+  // false: never run git here (the staged copy has no repository; git would attach to one above TEMP).
+  git = true
 } = {}) {
   if (typeof root !== 'string' || !path.isAbsolute(root))
     throw projectError('PROJECT_ROOT_INVALID', 'Proje kökü mutlak bir dizin yolu olmalıdır.');
@@ -55,7 +57,7 @@ export function createProjectFiles({
   async function read(relativePath, { signal, gitChecked = false, masked = false } = {}) {
     signal?.throwIfAborted();
     const absolute = await resolveFile(relativePath);
-    if (await isProjectIgnored(await rootPath(), relativePath, { git: !gitChecked })) {
+    if (await isProjectIgnored(await rootPath(), relativePath, { git: git && !gitChecked })) {
       throw projectError('PROJECT_PATH_DENIED', 'Git tarafından dışlanan dosya bağlama alınmaz.', 403, 'ignored');
     }
     const handle = await fs.open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
@@ -113,46 +115,56 @@ export function createProjectFiles({
     };
     let candidates;
     let gitAware = false;
-    try {
-      const exec = promisify((await import('node:child_process')).execFile);
-      const { stdout } = await exec(
-        'git',
-        [...GIT_SAFE, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'],
-        {
-          cwd: base,
-          encoding: 'utf8',
-          timeout: 5000,
-          maxBuffer: 8 * 1024 * 1024,
-          windowsHide: true,
-          signal
-        }
-      );
-      candidates = [...new Set(stdout.split('\0').filter(Boolean))].sort();
-      gitAware = true;
+    if (git)
       try {
-        const { stdout: ignored } = await exec(
+        const exec = promisify((await import('node:child_process')).execFile);
+        const { stdout } = await exec(
           'git',
-          [...GIT_SAFE, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', '.'],
-          { cwd: base, encoding: 'utf8', timeout: 5000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, signal }
-        );
-        for (const item of ignored.split('\0').filter(Boolean)) {
-          const name = item.replace(/\/$/, '');
-          let reason = 'ignored';
-          try {
-            if (!item.endsWith('/')) projectPath(name);
-            else if (skipDirectory(name)) reason = 'directory';
-          } catch (error) {
-            reason = error.exclusionReason || 'unsafe-path';
+          [...GIT_SAFE, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'],
+          {
+            cwd: base,
+            env: gitEnv(),
+            encoding: 'utf8',
+            timeout: 5000,
+            maxBuffer: 8 * 1024 * 1024,
+            windowsHide: true,
+            signal
           }
-          exclude(name, reason);
+        );
+        candidates = [...new Set(stdout.split('\0').filter(Boolean))].sort();
+        gitAware = true;
+        try {
+          const { stdout: ignored } = await exec(
+            'git',
+            [...GIT_SAFE, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', '.'],
+            {
+              cwd: base,
+              env: gitEnv(),
+              encoding: 'utf8',
+              timeout: 5000,
+              maxBuffer: 8 * 1024 * 1024,
+              windowsHide: true,
+              signal
+            }
+          );
+          for (const item of ignored.split('\0').filter(Boolean)) {
+            const name = item.replace(/\/$/, '');
+            let reason = 'ignored';
+            try {
+              if (!item.endsWith('/')) projectPath(name);
+              else if (skipDirectory(name)) reason = 'directory';
+            } catch (error) {
+              reason = error.exclusionReason || 'unsafe-path';
+            }
+            exclude(name, reason);
+          }
+        } catch {
+          signal?.throwIfAborted();
+          diagnosticsLimited = true;
         }
       } catch {
         signal?.throwIfAborted();
-        diagnosticsLimited = true;
       }
-    } catch {
-      signal?.throwIfAborted();
-    }
     let walkLimited = false;
     if (!candidates) {
       candidates = [];
@@ -198,7 +210,7 @@ export function createProjectFiles({
     let partial = walkLimited;
     // limited: sayı/toplam/gezinti sınırı kaynak atladı. Yalnız tek dosya boyutu aşıldığında false kalır.
     let limited = walkLimited;
-    const gitIgnored = candidates.length ? await gitIgnoredPaths(base, candidates) : new Set();
+    const gitIgnored = git && candidates.length ? await gitIgnoredPaths(base, candidates) : new Set();
     for (const name of candidates) {
       signal?.throwIfAborted();
       try {

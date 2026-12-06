@@ -1,14 +1,17 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-// The scanned tree may hold a repository config nobody reviewed; never let it start a filesystem-monitor command.
-export const GIT_SAFE = ['-c', 'core.fsmonitor=false'];
+// The scanned tree may hold a repository config nobody reviewed; never let it start a filesystem-monitor command
+// or a transport (a partial clone's lazy fetch can run core.sshCommand or a remote's uploadpack).
+export const GIT_SAFE = ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never'];
+export const gitEnv = () => ({ ...process.env, GIT_NO_LAZY_FETCH: '1' });
 
 export async function gitIgnoredPaths(root, paths) {
   const { spawn } = await import('node:child_process');
   return await new Promise(resolve => {
     const child = spawn('git', [...GIT_SAFE, 'check-ignore', '--no-index', '--stdin', '-z'], {
       cwd: root,
+      env: gitEnv(),
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore']
     });
