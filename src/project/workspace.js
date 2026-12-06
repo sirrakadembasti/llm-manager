@@ -20,7 +20,8 @@ export async function createProjectWorkspace(files) {
       isWithin(await fs.realpath(os.tmpdir()), resolved) &&
       path.basename(resolved).startsWith('llm-project-work-')
     ) {
-      await fs.rm(resolved, { recursive: true, force: true });
+      // Windows reports EBUSY/EPERM while a just-stopped tool still releases the directory.
+      await fs.rm(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   };
   try {

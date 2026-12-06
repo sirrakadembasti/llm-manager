@@ -1,7 +1,7 @@
 name: Publish
 
 # Yalnız elle tetiklenir (workflow_dispatch). Varsayılan dry_run=true hiçbir şey yayımlamaz.
-# Gerçek yayın için dry_run=false, main dalı ve `npm-publish` ortamının onayı gerekir.
+# Gerçek yayın için dry_run=false, main dalı ve `npm-publish` ortamının onayı gerekir; dry run yalnız verify işinde koşar.
 on:
   workflow_dispatch:
     inputs:
@@ -89,11 +89,17 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Dry run here, without the npm-publish environment or an OIDC token.
+      - name: Publish dry run
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: npm publish --dry-run --access public --tag "$DIST_TAG"
+
   publish:
     needs: verify
     runs-on: ubuntu-latest
-    # Gerçek yayın yalnız main dalından; dry run her daldan çalışabilir.
-    if: ${{ inputs.dry_run || github.ref == 'refs/heads/main' }}
+    # Yalnız gerçek yayın ve yalnız main dalından; dry run bu işe (ortama ve OIDC belirtecine) hiç girmez.
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
     environment: npm-publish
     permissions:
       contents: read
