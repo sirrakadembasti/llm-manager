@@ -111,6 +111,45 @@ test('maskProjectSecrets keeps CRLF endings and refuses files holding real crede
   assert.equal(maskProjectSecrets('const a = 1;\n'), null);
 });
 
+test('maskProjectSecrets refuses a file whose secret value continues on the line after a flagged opener', async () => {
+  const { maskProjectSecrets } = await import('../src/project/policy.js');
+  for (const source of [
+    'password = (\n    "dummy-value-123"\n)\n',
+    'PASSWORD=\\\n  dummy-value-123\n',
+    'password = """\ndummy-value-123\n"""\n',
+    'const password = `\n  dummy-value-123\n`;\n'
+  ]) {
+    assert.equal(hasProjectSecret(source), true, source);
+    // Masking only the opener would send the value line to the provider; the file must stay excluded.
+    assert.equal(maskProjectSecrets(source), null, source);
+  }
+});
+
+test('unquoted YAML/env values, prefixed *_PASSWORD names and other keys are secrets', () => {
+  for (const source of [
+    'POSTGRES_PASSWORD: s3cretValue9',
+    'password: hunter2',
+    'export DB_PASSWORD=hunter2',
+    'DB_PASSWORD=hunter2',
+    'API_KEY=abc123def456',
+    // Built at runtime so push protection does not take the dummy for a real key.
+    'STRIPE_KEY=' + ['sk', 'live', '51Habcdefghijklmnopqrstuv'].join('_')
+  ])
+    assert.equal(hasProjectSecret(source), true, source);
+  // References, placeholders and type annotations in the same line shapes are not values.
+  for (const source of [
+    'password: string',
+    'DB_PASSWORD=${DB_PASSWORD}',
+    'password: <your-password>',
+    'api_key: {{ vault_key }}',
+    '  password: req.body.password,',
+    'apiKey: process.env.API_KEY',
+    'PASSWORD_MIN_LENGTH=12',
+    '- password: ~'
+  ])
+    assert.equal(hasProjectSecret(source), false, source);
+});
+
 test('Groovy/Gradle command-style credentials are secrets, computed ones are not', () => {
   for (const line of [
     "storePassword 'hunter2'",

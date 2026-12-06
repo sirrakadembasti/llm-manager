@@ -15,6 +15,7 @@ export interface MountOptions extends LLMManagerOptions {
   bodyLimit?: string | number;
   adminUser?: string;
   adminPassword?: string;
+  /** Sets `req.user` (`isAdmin: true` for administrators); without `req.user` the request is a non-admin user. */
   requireAuth?: (req: any, res: any, next: (err?: any) => void) => void;
   apiPath?: string;
   pagePath?: string;

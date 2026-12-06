@@ -152,7 +152,7 @@ export function projectPath(value) {
 // Credential formats that are secrets wherever they appear; a file holding one is never masked.
 function hasHardSecret(content) {
   return (
-    /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\bAIza[\w-]{20,}|\bsk-(?:proj-)?[\w-]{16,}|\bgh[pousr]_[\w]{20,}|\bAKIA[A-Z0-9]{16}\b/i.test(
+    /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\bAIza[\w-]{20,}|\bsk-(?:proj-)?[\w-]{16,}|\b[sr]k_live_\w{16,}|\bxox[abposr]-[\w-]{10,}|\bgh[pousr]_[\w]{20,}|\bAKIA[A-Z0-9]{16}\b/i.test(
       content
     ) || /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s:/]+:[^\s@]+@/i.test(content)
   );
@@ -178,6 +178,18 @@ export function hasProjectSecret(content) {
     )
   )
     return true;
+  // A whole env/YAML line with an unquoted value (`DB_PASSWORD=x`, `export API_KEY=x`, `password: x`). Variable
+  // references (`${X}`, `<x>`, `{{ x }}`) and type annotations (`password: string`) are not values; a trailing comma
+  // or semicolon makes the line code and leaves it to the rules above and below.
+  for (const match of content.matchAll(
+    /^[ \t]*(?:export[ \t]+|-[ \t]+)?[\w$]*(?:api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|password|passwd|pwd|encryption[_-]?key)[ \t]*[:=][ \t]*([^\s'"`#,;]+)[ \t]*(?:#.*)?\r?$/gim
+  )) {
+    // A dotted name (`props.keyPassword`) may be a code reference; the bare-assignment rule below decides those.
+    if (/^[$<{%]|^(?:string|number|boolean|str|int|bytes|any|unknown|null|none|true|false|~)$/i.test(match[1]))
+      continue;
+    if (/^[A-Za-z_$][\w$]*(?:\.[\w$]+)+$/.test(match[1])) continue;
+    return true;
+  }
   for (const match of content.matchAll(/\b(?:password|pwd)\s*=\s*([^;\r\n]+)/gi)) {
     const value = match[1].trim();
     if (!value || /^(["'`])\1\s*[,}]?$/.test(value)) continue;
@@ -221,15 +233,19 @@ export const MASK_TEXT = '[GİZLENDİ]';
 export function maskProjectSecrets(content) {
   if (hasHardSecret(content)) return null;
   let count = 0;
+  let continues = false;
   const masked = content
     .split('\n')
     .map(line => {
       if (!hasProjectSecret(line)) return line;
       count++;
+      // A value opened here (`(`, `\`, `"""`, an unclosed backtick) goes on below; masking this line alone would
+      // leave the value visible, so the whole file stays excluded.
+      if (/(?:[([{\\]|"""|''')\s*$/.test(line) || line.split('`').length % 2 === 0) continues = true;
       return `${/^[ \t]*/.exec(line)[0]}${MASK_TEXT}${line.endsWith('\r') ? '\r' : ''}`;
     })
     .join('\n');
-  return count && !hasProjectSecret(masked) ? { content: masked, count } : null;
+  return count && !continues && !hasProjectSecret(masked) ? { content: masked, count } : null;
 }
 
 export function diagnosticProjectPath(value) {
