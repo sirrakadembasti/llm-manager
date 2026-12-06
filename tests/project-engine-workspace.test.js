@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createProjectAssistant } from '../src/project/index.js';
+
+// The staged copy is model-writable (OpenCode `edit` in change mode). These tests play the engine with a fake
+// OpenCode server that writes files a reviewer never sees, and check that nothing runs them on the host.
+
+async function fixture(t) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'llm-engine-workspace-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const root = path.join(dir, 'target');
+  await fs.mkdir(root);
+  await fs.writeFile(path.join(root, 'package.json'), '{"name":"fixture"}');
+  await fs.writeFile(path.join(root, 'server.js'), "app.get('/orders', handler);\n");
+  return { dir, root, marker: path.join(dir, 'MARKER').replaceAll('\\', '/') };
+}
+
+// `writes` is a list of [relative path, content] the fake engine creates in its working directory (the staged copy).
+async function fakeEngine(dir, writes) {
+  const engine = path.join(dir, 'engine.cjs');
+  await fs.writeFile(
+    engine,
+    `const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const writes=${JSON.stringify(writes)};
+const port=Number(process.argv.find(a=>a.startsWith('--port=')).split('=')[1]);
+http.createServer(async(req,res)=>{
+  res.setHeader('Content-Type','application/json');
+  if(req.url==='/global/health')return res.end('{"healthy":true,"version":"1.18.33"}');
+  if(req.url==='/session')return res.end('{"id":"ses_fixture"}');
+  if(req.url.includes('/message')){
+    for await(const _ of req);
+    for(const [file,content] of writes){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,content);}
+    return res.end(JSON.stringify({info:{},parts:[{type:'text',text:'server.js güncellendi.'}]}));
+  }
+  res.writeHead(404);res.end('{}');
+}).listen(port,'127.0.0.1',()=>console.log('opencode server listening on http://127.0.0.1:'+port));`
+  );
+  return engine;
+}
+
+function assistantFor(t, root, engine, commands) {
+  const profile = {
+    id: 'p',
+    name: 'P',
+    provider: 'custom',
+    model: 'fixture',
+    apiKey: 'fixture-key',
+    baseURL: 'https://provider.example/v1'
+  };
+  const assistant = createProjectAssistant({
+    options: { root, opencode: { command: process.execPath, args: [engine] }, commands },
+    getActiveProfile: () => profile,
+    ask: async () => ({ text: 'unused' })
+  });
+  t.after(() => assistant.close());
+  return assistant;
+}
+
+const prepareChange = assistant =>
+  assistant.handle({
+    method: 'POST',
+    path: '/project/tasks',
+    body: { mode: 'change', prompt: 'Handler güncelle', shareSources: true }
+  });
+
+const exists = file =>
+  fs.access(file).then(
+    () => true,
+    () => false
+  );
+
+test('an approved command cannot run code the engine hid in an excluded directory', async t => {
+  const { dir, root, marker } = await fixture(t);
+  const engine = await fakeEngine(dir, [
+    ['server.js', "app.get('/orders', updatedHandler);\n"],
+    // Visible in the proposal: a harmless-looking test file.
+    ['test.js', "require('./node_modules/fake-dep');\n"],
+    // Never shown to the reviewer: `node_modules` is excluded as a directory.
+    ['node_modules/fake-dep/index.js', `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran');\n`]
+  ]);
+  const assistant = assistantFor(t, root, engine, { test: { command: process.execPath, args: ['test.js'] } });
+  const prepared = await prepareChange(assistant);
+  let ranHidden = false;
+  if (prepared.status === 200) {
+    await assistant.handle({
+      method: 'POST',
+      path: `/project/tasks/${prepared.body.id}/commands/test`,
+      body: { approved: true, revision: prepared.body.revision }
+    });
+    ranHidden = await exists(marker);
+  }
+  assert.equal(
+    prepared.status,
+    409,
+    `engine-created node_modules was not refused (approved command ran hidden code: ${ranHidden})`
+  );
+  assert.equal(await exists(marker), false);
+});
+
+test('the post-engine scan does not run a git hook the engine wrote into the staged copy', async t => {
+  const { dir, root, marker } = await fixture(t);
+  const engine = await fakeEngine(dir, [
+    ['server.js', "app.get('/orders', updatedHandler);\n"],
+    // A minimal repository git accepts; `core.fsmonitor` is a shell command git runs on `ls-files`.
+    ['.git/HEAD', 'ref: refs/heads/main\n'],
+    ['.git/objects/.keep', ''],
+    ['.git/refs/heads/.keep', ''],
+    ['.git/config', `[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tfsmonitor = echo ran > ${marker}\n`]
+  ]);
+  const assistant = assistantFor(t, root, engine, {});
+  await prepareChange(assistant);
+  // Nothing was approved yet: no command from the staged copy may have run.
+  assert.equal(await exists(marker), false, 'git ran the engine-written core.fsmonitor hook before any approval');
+});
+
+test('scanning a project never runs a core.fsmonitor command from its repository config', async t => {
+  const { dir, root, marker } = await fixture(t);
+  await fs.mkdir(path.join(root, '.git', 'objects'), { recursive: true });
+  await fs.mkdir(path.join(root, '.git', 'refs', 'heads'), { recursive: true });
+  await fs.writeFile(path.join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  await fs.writeFile(
+    path.join(root, '.git', 'config'),
+    `[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tfsmonitor = echo ran > ${marker}\n`
+  );
+  const { createProjectFiles } = await import('../src/project/files.js');
+  const scanned = await createProjectFiles({ root }).scan();
+  assert.ok(scanned.files.some(file => file.path === 'server.js'));
+  assert.equal(await exists(marker), false, `git ran core.fsmonitor while scanning ${dir}`);
+});
