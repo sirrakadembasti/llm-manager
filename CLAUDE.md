@@ -82,7 +82,7 @@ npm run test:coverage     # eşik: satır 80, dal 70
   `tests/supply-chain.test.js` etiketle (`@v4`) yazılan eylemi reddeder. SHA'yı `gh api repos/<eylem>/commits/<etiket>`
   ile bulun; güncellemeleri Dependabot PR'ları getirir. Dependabot `undici` ve `express` büyük sürümlerini yok sayar
   (undici 8 Node 22.19+ ister; `express` Express 4 testleri içindir). `engines.node` yükseltilmeden undici 8'e geçilmez.
-- `package.json`'da `overrides` yok (eslint 10.15.0 `minimatch` ^11'i kendisi ister; override 2026-12-04'te kaldırıldı).
+- `package.json`'da `overrides` yok (eslint 10.16.0 `minimatch` ^11'i kendisi ister; override 2026-12-04'te kaldırıldı).
   Yeni bir geliştirme açığında önce kilit dosyası içi yükseltme (`npm update <paket>`), yetmezse `overrides` kullanılır; her
   durumda `tests/supply-chain.test.js` yama tablosuna satır eklenir. Geliştirme açıklarını `npm audit` (`--omit=dev` olmadan)
   ile denetleyin.
