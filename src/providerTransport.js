@@ -65,11 +65,24 @@ function isPublicAddress(address) {
   return false;
 }
 
-export function createPublicLookup({
-  resolver = (...args) => dns.lookup(...args),
-  allowLoopback = false,
-  allowPrivate = false
-} = {}) {
+// Bazı kurum ağlarında işletim sistemi çözümleyicisi (getaddrinfo) sağlayıcı adını bulamaz, DNS sunucusu ise yanıtlar.
+// Yalnız "bulunamadı/geçici hata" durumunda A kaydı doğrudan sorulur; sonuç aynı özel IP filtresinden geçer.
+function systemResolver(hostname, options, callback) {
+  dns.lookup(hostname, options, (error, addresses) => {
+    if (!error || !['ENOTFOUND', 'EAI_AGAIN'].includes(error.code) || hostname === 'localhost') {
+      return callback(error, addresses);
+    }
+    dns.resolve4(hostname, (fallbackError, ipv4) => {
+      if (fallbackError || !ipv4?.length) return callback(error);
+      callback(
+        null,
+        ipv4.map(address => ({ address, family: 4 }))
+      );
+    });
+  });
+}
+
+export function createPublicLookup({ resolver = systemResolver, allowLoopback = false, allowPrivate = false } = {}) {
   return (hostname, options, callback) => {
     resolver(hostname, { all: true, verbatim: true }, (error, addresses) => {
       if (error) return callback(error);

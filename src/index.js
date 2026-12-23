@@ -228,7 +228,10 @@ export function mountLLMManagement(
     return denial ? res.status(denial.status).json({ error: denial.error, code: denial.code }) : next();
   });
 
-  router.use(json({ limit: bodyLimit ?? limits?.maxBodyBytes ?? 256 * 1024 }));
+  const jsonParser = json({ limit: bodyLimit ?? limits?.maxBodyBytes ?? 256 * 1024 });
+  // Express 5 host'un body-parser 2 sürümü `req._body` işaretini koymaz; Express 4 ayrıştırıcısı tüketilmiş akışı
+  // yeniden okuyup "stream is not readable" verir. Yalnız akış gerçekten okunduysa host'un gövdesi korunur.
+  router.use((req, res, next) => (req.body !== undefined && req.readableEnded ? next() : jsonParser(req, res, next)));
   router.use((error, req, res, next) => {
     if (error.type !== 'entity.too.large' && error.type !== 'entity.parse.failed') return next(error);
     const tooLarge = error.type === 'entity.too.large';
