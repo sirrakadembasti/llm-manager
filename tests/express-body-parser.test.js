@@ -106,3 +106,14 @@ test('Express plugin honors the explicit bodyLimit option', async t => {
   assert.equal(response.status, 413);
   assert.equal((await response.json()).code, 'BODY_TOO_LARGE');
 });
+
+test('Express plugin still parses JSON when an earlier host parser only left an empty body object', async t => {
+  const post = await host(t, {
+    beforeMount(app) {
+      app.use(express.urlencoded({ extended: false }));
+    }
+  });
+  const response = await post(JSON.stringify(profile));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).name, 'Parser acceptance');
+});
