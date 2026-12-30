@@ -80,12 +80,14 @@ test('runtime dependencies do not require a newer Node.js than the package suppo
   }
 });
 
-test('lockfile has no development dependency below a known security fix', () => {
+test('lockfile has no dependency below a known security fix', () => {
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   // Paket adı -> açığın etkilediği büyük sürüm ve ilk yamalı sürüm.
   const fixes = [
     { name: 'minimatch', from: [7, 0, 0], patched: [11, 0, 1], advisory: 'GHSA-g3hv-75wg-m249' },
     { name: 'minimatch', from: [11, 0, 6], patched: [11, 0, 10], advisory: 'GHSA-3924-r96c-gp9w' },
+    { name: 'minimatch', from: [11, 0, 0], patched: [11, 0, 25], advisory: 'GHSA-p9q2-3w37-w9wr' },
+    { name: 'undici', from: [7, 26, 0], patched: [7, 30, 4], advisory: 'GHSA-h5rf-4xrf-76mc' },
     { name: 'body-parser', from: [1, 0, 0], patched: [1, 20, 9], below: [2, 0, 0], advisory: 'GHSA-27r3-jxmh-p828' },
     { name: 'cross-spawn', from: [7, 0, 0], patched: [7, 1, 0], advisory: 'GHSA-ghv9-86vm-4v8m' }
   ];
