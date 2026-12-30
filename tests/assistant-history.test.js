@@ -555,3 +555,18 @@ test('history API keeps working with a custom store that only implements read an
   assert.equal((await call('DELETE', '/' + created.body.id, { revision: updated.body.revision })).status, 200);
   assert.deepEqual((await call('GET', '')).body.sessions, []);
 });
+
+test('a chat over the total size limit is refused with its own code and keeps the saved record', async t => {
+  const { call } = await fixture(t);
+  const { body: session } = await call('POST', '', { mode: 'model' });
+  const messages = Array.from({ length: 8 }, () => ({
+    role: 'assistant',
+    content: 'a'.repeat(30000),
+    status: 'completed'
+  }));
+  const refused = await call('PUT', '/' + session.id, { ...session, messages });
+  assert.equal(refused.status, 413);
+  assert.equal(refused.body.code, 'ASSISTANT_TOO_LARGE');
+  assert.match(refused.body.error, /Yeni sohbet/);
+  assert.equal((await call('GET', '/' + session.id)).body.revision, session.revision);
+});

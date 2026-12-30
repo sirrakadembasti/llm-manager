@@ -23,6 +23,14 @@ function createAssistantHistoryUI({
     'assistant-export',
     'assistant-retry-save'
   ];
+  // Sunucunun kayıt sınırı (src/assistant/history.js) ve bir yanıt için ayrılan pay: 32000 karakter, kaynaklar ve yöntem izi.
+  const MAX_SESSION_BYTES = 220000;
+  const ANSWER_RESERVE_BYTES = 60000;
+  const byteLength = text => new TextEncoder().encode(text).length;
+  // Yanıt ücretli olduğundan yer olup olmadığına göndermeden önce bakılır; kayıt yapılmayan hostta sınır yoktur.
+  const hasRoom = prompt =>
+    available === false ||
+    byteLength(JSON.stringify(capture())) + byteLength(prompt) + ANSWER_RESERVE_BYTES <= MAX_SESSION_BYTES;
   const report = text => {
     el('assistant-save-status').textContent = text;
   };
@@ -213,7 +221,8 @@ function createAssistantHistoryUI({
     open: id => action(() => openConversation(id), 'assistant-new'),
     lock,
     current: () => session,
-    blocked: () => unsaved
+    blocked: () => unsaved,
+    hasRoom
   };
 }
 if (typeof window !== 'undefined') window.createAssistantHistoryUI = createAssistantHistoryUI;

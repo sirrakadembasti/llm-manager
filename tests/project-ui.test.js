@@ -81,7 +81,7 @@ function fixture(request, chatClient = requestBackedChatClient(request)) {
   };
   element('project-mode').value = 'chat';
   const notices = [];
-  const context = vm.createContext({ document: { createElement: node }, AbortController });
+  const context = vm.createContext({ document: { createElement: node }, AbortController, TextEncoder });
   vm.runInContext(
     fs.readFileSync('public/assistant-history-ui.js', 'utf8') +
       '\n' +
@@ -896,4 +896,52 @@ test('long tasks and Graphify scans wait for the server budget instead of the de
   await element('project-chat-form').listeners.submit({ preventDefault() {} });
   assert.equal(waits['/project/tasks'], 960000);
   assert.equal(waits['/project/scan'], 1260000);
+});
+
+test('a full chat is refused before the paid request only when chats are saved', async () => {
+  for (const available of [true, false]) {
+    let asked = 0;
+    const { ui, element, notices } = fixture(async (url, options = {}) => {
+      if (url === '/assistant/sessions' && !options.method) return { available, sessions: [] };
+      if (url.startsWith('/assistant/sessions')) return { ...JSON.parse(options.body), id: 's', revision: 'r' };
+      if (url === '/project/chat') {
+        asked++;
+        return { content: 'ğ'.repeat(30000), sources: [], revision: 'one', partial: false };
+      }
+      return ready;
+    });
+    await ui.init();
+    element('project-share').checked = true;
+    for (let turn = 0; turn < 5; turn++) {
+      element('project-prompt').value = 'Soru ' + turn;
+      await element('project-chat-form').listeners.submit({ preventDefault() {} });
+    }
+    // Her yanıt 60.000 bayt: kayıtlı sohbette 220.000 baytlık sınır üç yanıttan sonra yer bırakmaz.
+    assert.equal(asked, available ? 3 : 5);
+    assert.equal(
+      notices.some(([text]) => /Bu sohbet doldu/.test(text)),
+      available
+    );
+    assert.equal(element('project-prompt').value, available ? 'Soru 4' : '');
+  }
+});
+
+test('a task answer longer than the archive limit is shortened so the chat stays saveable', async () => {
+  let saved;
+  const { ui, element } = fixture(async (url, options = {}) => {
+    if (url === '/assistant/sessions' && !options.method) return { available: true, sessions: [] };
+    if (url.startsWith('/assistant/sessions')) {
+      saved = JSON.parse(options.body);
+      return { ...saved, id: 's', revision: 'r' };
+    }
+    if (url === '/project/tasks')
+      return { id: 'a', revision: 'b', mode: 'plan', state: 'completed', content: 'x'.repeat(40000), files: [] };
+    return { ...ready, capabilities: { changes: true } };
+  });
+  await ui.init();
+  element('project-mode').value = 'plan';
+  element('project-share').checked = true;
+  element('project-prompt').value = 'Planla';
+  await element('project-chat-form').listeners.submit({ preventDefault() {} });
+  assert.equal(saved.messages.at(-1).content.length, 32000);
 });

@@ -227,8 +227,8 @@ function createLLMProjectUI({
     await historyUI.save();
   }
   async function beginTurn(prompt, label) {
-    if (transcript.length > 96 || outputs.length >= 20)
-      throw new Error('Bu sohbet kayıt sınırına yaklaştı. Yeni sohbet açın; mevcut kayıt korunur.');
+    if (transcript.length > 96 || outputs.length >= 20 || !historyUI.hasRoom(prompt))
+      throw new Error('Bu sohbet doldu: yeni yanıtı kaydetmeye yer kalmadı. Yeni sohbet açın; mevcut kayıt korunur.');
     if (historyUI.blocked()) await historyUI.save();
     responseMeta = '';
     const at = new Date().toISOString();
@@ -632,7 +632,7 @@ function createLLMProjectUI({
                 retrievalMode: el('project-use-graphify').checked ? 'graphify' : 'basic'
               })
             });
-            answer.content = task.content || 'Görev çıktısı hazır.';
+            answer.content = (task.content || 'Görev çıktısı hazır.').slice(0, 32000);
             answer.retrieval = task.retrieval;
             history.push(
               { role: 'user', content: prompt },

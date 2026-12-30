@@ -54,7 +54,7 @@ Varsayılan geçmiş `<profil-dosyası>.assistant.enc` dizin dosyası ve her soh
 | Kayıt sınırı | Değer |
 | --- | --- |
 | Yönetici/proje başına sohbet | 50; otomatik silinmez |
-| Sohbet başına | 100 mesaj, 20 iş çıktısı, 220000 UTF-8 bayt |
+| Sohbet başına | 100 mesaj, 20 iş çıktısı, 220000 UTF-8 bayt. Bir yanıta (60000 bayt) yer kalmayınca istek gönderilmeden **Bu sohbet doldu** uyarısı çıkar; yeni sohbet açın |
 | Arşivlenen yanıt | En fazla 32000 karakter |
 | Sonraki model bağlamı | Aynı bağlamın son 10 tamamlanmış mesajı; mesaj başına 10000 karakter |
 | Toplam geçmiş dosyası | Şifreleme öncesi 40 MiB; diskten okuma 64 MiB |
@@ -329,6 +329,7 @@ Anahtar önceliği: açık `encryptionKey` > `LLM_CONFIG_ENCRYPTION_KEY` > anaht
 | STORE_CORRUPT / STORE_VERSION_UNSUPPORTED | Dosyayı koruyun; uyumlu sürüm veya eşleşen sağlam yedek kullanın. |
 | STORE_LOCKED / PROFILE_CONFLICT / ASSISTANT_CONFLICT | Kilidi/revizyonu kontrol edin. Profil formunda PROFILE_CONFLICT: kayıt yapılmamıştır, formdaki bilgiler durur; listede **Düzenle** ile güncel kaydı açıp değişikliğinizi yeniden girin. Sohbette ekrandaki kaydedilmemiş metni dışa aktararak güncel kaydı açın. Çöküşten sonra aynı PID yeniden kullanılırsa (ör. Docker), süreç başlangıcından önce yazılmış kilit bayat sayılıp otomatik temizlenir. |
 | LLM_REQUEST_REJECTED / LLM_PROVIDER_ERROR (HTTP 4xx/5xx) | Yönetici yanıtındaki `providerMessage` sağlayıcının hata metnini (`tür: mesaj`) gösterir: yanlış model adı, kota, eksik izin gibi nedenleri ayırt etmek için okuyun. Gövdenin ilk 2 KiB'ından alınır, anahtar/belirteç biçimleri `[REDACTED]` yapılır, en çok 300 karakterdir. Yalnız yönetici (`isAdmin`) yanıtına ve akış hata olayına girer; Bearer sohbet istemcisi genel mesajı görür. |
+| ASSISTANT_TOO_LARGE (413) | Sohbet kaydı 220000 baytı aştı: ekrandaki yanıtı **Dışa aktar** ile saklayıp yeni sohbet açın; önceki kayıt korunur. |
 | PROJECT_CONFLICT / PROJECT_PARTIAL_APPLY | Güncel kaynakları yeniden tarayın; kısmi uygulamada dosyaları elle karşılaştırın. |
 | PROJECT_NO_CHANGES | Görev dosya değişikliği önermedi; görevi kapatıp isteği netleştirin. |
 | MESSAGES_INVALID / BODY_INVALID / BODY_TOO_LARGE | Mesaj/JSON biçimini veya boyutunu düzeltin; 400/413. Host parser daha küçük sınır koyabilir. |
@@ -544,10 +545,13 @@ Kökteki async `runInteractiveInit`, `probeAndOpenBrowser`, `initLLMProject`, `v
 | 2026-12-30 profil formu | Gerçek tarayıcıda yeniden üretilip düzeltildi: (1) Bir yönetici profili düzenlerken aynı profil başka oturumda kaydedilirse, listeyi yenileyen her işlem (etkinleştirme, sınama) formu yeni revizyona geçiriyor ve sonraki kayıt diğer değişikliği uyarısız siliyordu; artık kayıt `PROFILE_CONFLICT` (409) ile durur, formdaki bilgiler korunur, liste yenilenir. (2) Sağlayıcı değişince **Düşünme** seçimi **Otomatik**'e döner; önceden alan gizlense de eski değer kaydediliyor, Kimi ve xAI'de her çağrı `RUNTIME_OPTIONS_INVALID` veriyordu. Alanın görünürlüğü yalnız katalogdaki `capabilities.thinking` değerine bakar; xAI ve Kimi'de de görünür. Alanı olmayan sağlayıcıda API ile verilmiş değer düzenlemede korunur. |
 | 2026-12-30 yedek profil süresi | Kullanıcı kararıyla süre politikası değişti: önceden bütün yedekler ilk profilin tek süresini paylaşıyor, ana profil zaman aşımına uğrayınca yedek hiç denenmiyordu. Artık her profil kendi süresini kullanır, toplam 300 sn ile sınırlıdır; hata durumunda bekleme buna göre uzayabilir. Çağrıda verilen `timeoutMs` toplam sınır olarak kalır. Süre bittiği için denenmeyen yedeğe `chat.fallback` günlüğü ve kullanım kaydı yazılmaz; hata son denenen profile işlenir. |
 | 2026-12-30 uzun görev süresi | Arayüz her isteği 330 sn'de kestiği için daha uzun süren OpenCode görevi ve Graphify taraması sunucuda iptal oluyordu. `GET /project` artık süre sınırlarını (`timeouts`) bildirir, arayüz bu iki istekte o süre + 60 sn bekler; diğer isteklerin 330 sn varsayılanı değişmedi. Chrome'da saat ileri sarılarak doğrulandı. Ters vekil süre ayarı kılavuza eklendi. |
+| 2026-12-30 dolan sohbet | Arayüz yalnız mesaj sayısını denetliyordu; uzun yanıtlı sohbet 220000 bayt sınırını mesaj sınırından çok önce aşıyor, ücretli yanıt geldikten sonra kaydedilemiyordu. Artık yer olup olmadığına göndermeden önce bakılır ve istek hiç gönderilmez (kayıt desteklemeyen hostta uygulanmaz). Sunucu boyut aşımını `ASSISTANT_INVALID` yerine `ASSISTANT_TOO_LARGE` (413) ile bildirir. Görev yanıtı da arşivde 32000 karakterle sınırlanır; önceden daha uzunu kaydı engelliyordu. |
 
 ### Doğrulanmış durum ve açık işler
 
-2026-12-30'da uzun görev süresi düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **809 test; 808 geçti, 0 başarısız, 1 platform testi atlandı**; lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
+2026-12-30'da dolan sohbet düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **812 test; 810 geçti, 1 başarısız, 1 platform testi atlandı**. Düşen `server-lifecycle` testi tek başına yeniden koşturulunca geçti (dosya 17/17); lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
+
+Aynı gün daha önce, uzun görev süresi düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **809 test; 808 geçti, 0 başarısız, 1 platform testi atlandı**; lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
 
 Aynı gün daha önce, yedek profil süresi değişikliğinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada, yüklü bir makinede koşturuldu: **806 test; 801 geçti, 3 başarısız, 2 test atlandı**. Düşen üç testin dosyaları (`auth-policy`, `init-g14`, `npm-start`) tek başına 18/18 geçti; lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
 
