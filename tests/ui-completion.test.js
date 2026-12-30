@@ -295,3 +295,16 @@ test('monthly usage response renders nonzero per-profile request and token count
     ]);
   }
 });
+test('request waits as long as the caller asks and 330 seconds by default', async () => {
+  const { run } = ui();
+  run(`
+    delays = [];
+    AbortController = class { abort() {} };
+    setTimeout = (_, ms) => delays.push(ms);
+    clearTimeout = () => {};
+    fetch = async () => ({ ok: true, json: async () => ({}) });
+  `);
+  await run("request('/project/tasks', { timeoutMs: 660000 })");
+  await run("request('/profiles')");
+  assert.deepEqual(Array.from(run('delays')), [660000, 330000]);
+});

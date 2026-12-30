@@ -881,3 +881,22 @@ test('host scan limits also apply to the staged copy, so a project above the def
     ['server.js']
   );
 });
+
+test('project status reports how long a task and a Graphify scan may take', async t => {
+  const { root } = await fixture(t);
+  const timeouts = async options => {
+    const assistant = createProjectAssistant({
+      options: { root, ...options },
+      ask() {},
+      getActiveProfile: async () => null,
+      networkOptions: {}
+    });
+    t.after(() => assistant.close());
+    return (await assistant.handle({ method: 'GET', path: '/project' })).body.timeouts;
+  };
+  assert.deepEqual(await timeouts(), { opencodeMs: 600000, graphifyMs: 300000 });
+  assert.deepEqual(await timeouts({ opencodeTimeoutMs: 900000, graphifyTimeoutMs: 1200000 }), {
+    opencodeMs: 900000,
+    graphifyMs: 1200000
+  });
+});

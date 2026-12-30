@@ -1,8 +1,8 @@
 import { createProjectFiles } from './files.js';
 import { analyzeProject } from './analyze.js';
-import { runGraphify, findGraphifyCommand } from './graphify.js';
+import { DEFAULT_GRAPHIFY_TIMEOUT_MS, runGraphify, findGraphifyCommand } from './graphify.js';
 import { projectError } from './policy.js';
-import { createProjectTasks } from './tasks.js';
+import { DEFAULT_OPENCODE_TIMEOUT_MS, createProjectTasks } from './tasks.js';
 import { normalizeDocumentRoles } from './sourcePolicy.js';
 import { projectRetrievalMode, retrieveProjectContext } from './retrieval.js';
 
@@ -80,6 +80,11 @@ export function createProjectAssistant({
         changes: true,
         commands: tasks.commands.length > 0,
         graphify: options.graphify !== false
+      },
+      // Arayüz uzun işlemde bu süreler kadar bekler; daha erken bırakırsa sunucu işlemi iptal eder.
+      timeouts: {
+        opencodeMs: options.opencodeTimeoutMs || DEFAULT_OPENCODE_TIMEOUT_MS,
+        graphifyMs: options.graphifyTimeoutMs || DEFAULT_GRAPHIFY_TIMEOUT_MS
       },
       tasks: tasks.list(),
       commands: tasks.commands

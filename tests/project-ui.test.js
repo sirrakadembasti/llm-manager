@@ -873,3 +873,27 @@ test('K15: uygulanan görev diske yazılamadıysa uyarı, yeniden başlatmadan y
   // Yeniden başlatmadan sonra arşivden yüklenen görev yalnız geri alınabilir notunu taşır.
   assert.match(element('project-task-state').textContent, /geri yüklendi/);
 });
+
+test('long tasks and Graphify scans wait for the server budget instead of the default browser limit', async () => {
+  const waits = {};
+  const status = {
+    ...ready,
+    capabilities: { changes: true, graphify: true },
+    timeouts: { opencodeMs: 900000, graphifyMs: 1200000 }
+  };
+  const { ui, element } = fixture(async (url, options) => {
+    waits[url] = options?.timeoutMs;
+    if (url === '/project/tasks')
+      return { id: 'a', revision: 'b', mode: 'plan', state: 'completed', content: 'Hazır', files: [] };
+    return status;
+  });
+  await ui.init();
+  element('project-use-graphify').checked = true;
+  await element('project-scan').listeners.click();
+  element('project-mode').value = 'plan';
+  element('project-share').checked = true;
+  element('project-prompt').value = 'Planla';
+  await element('project-chat-form').listeners.submit({ preventDefault() {} });
+  assert.equal(waits['/project/tasks'], 960000);
+  assert.equal(waits['/project/scan'], 1260000);
+});
