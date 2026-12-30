@@ -4,6 +4,8 @@ import { projectError, projectPath } from '../project/policy.js';
 import { applySession } from '../store/assistantHistory.js';
 
 const invalid = () => projectError('ASSISTANT_INVALID', 'Sohbet kaydı biçimi veya boyut sınırları geçersiz.');
+// public/assistant-history-ui.js aynı sınırı göndermeden önce denetler; birlikte değiştirin.
+const MAX_SESSION_BYTES = 220000;
 function cleanRetrieval(value) {
   const modes = ['basic', 'graphify'];
   const reasons = [
@@ -133,7 +135,12 @@ function clean(input) {
       events: string(o.events || '', 8000)
     }))
   };
-  if (Buffer.byteLength(JSON.stringify(result)) > 220000) throw invalid();
+  if (Buffer.byteLength(JSON.stringify(result)) > MAX_SESSION_BYTES)
+    throw projectError(
+      'ASSISTANT_TOO_LARGE',
+      'Sohbet kaydı boyut sınırını aştı. Bu ekrandaki yanıtı dışa aktarıp Yeni sohbet açın; önceki kayıt korunur.',
+      413
+    );
   return result;
 }
 

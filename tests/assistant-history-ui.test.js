@@ -40,7 +40,7 @@ function fixture(request, confirmAction = async () => true) {
       this.listeners[k] = v;
     }
   });
-  const context = vm.createContext({ document: { createElement: node } });
+  const context = vm.createContext({ document: { createElement: node }, TextEncoder });
   let source = '';
   try {
     source = fs.readFileSync('public/assistant-history-ui.js', 'utf8');
