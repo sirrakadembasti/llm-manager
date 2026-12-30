@@ -542,6 +542,9 @@ function createLLMProjectUI({
     });
   }
 
+  // Süre bütçesine tarama ve geçici kopya hazırlığı dahil değildir; onlar için bir dakika eklenir.
+  const waitFor = budgetMs => (budgetMs ? { timeoutMs: budgetMs + 60000 } : {});
+
   async function refresh() {
     const current = ++sequence;
     try {
@@ -619,6 +622,7 @@ function createLLMProjectUI({
             signal.throwIfAborted();
             const task = await request('/project/tasks', {
               method: 'POST',
+              ...waitFor(state.timeouts?.opencodeMs),
               body: JSON.stringify({
                 mode,
                 prompt,
@@ -867,10 +871,12 @@ function createLLMProjectUI({
     }
     el('project-scan').addEventListener('click', () =>
       perform(tr('scanning', 'Proje yerel olarak taranıyor…'), async () => {
+        const graphify = el('project-use-graphify').checked;
         render(
           await request('/project/scan', {
             method: 'POST',
-            body: JSON.stringify({ graphify: el('project-use-graphify').checked })
+            ...waitFor(graphify && state.timeouts?.graphifyMs),
+            body: JSON.stringify({ graphify })
           })
         );
       })

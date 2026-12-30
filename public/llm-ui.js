@@ -88,7 +88,7 @@ async function request(path, options = {}) {
           )
         );
       },
-      Math.min(330000, Math.max(1000, Number(timeoutMs) || 330000))
+      Math.max(1000, Number(timeoutMs) || 330000)
     );
   });
   try {
