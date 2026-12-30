@@ -127,15 +127,19 @@ Model listesi veya aile kuralı (`src/catalog/providers.json`) değişecekse sı
 
 ## Açık işler ve devir
 
-Ayrıntılı iş kalemleri yerel (takipsiz) `YOL_HARITASI.md` dosyasındadır (varsa önce onu okuyun: durum özeti, K16–K23
-şartnameleri, kullanıcı kararları); dosya yoksa bu liste ve `docs/KULLANICI_KILAVUZU.md` "Doğrulanmış durum ve açık işler"
-yeterlidir. **Tamamlanan (2026-11-29 itibarıyla, PR 29–60):** K01–K19 ve K21–K23 ile bunların dışındaki küçük işler; K20'de
-yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden başlatılmaz; hepsi kullanıcı kararı ya da hazırlığı bekler.
-Yeni iş seçilirse CLAUDE.md "Git akışı"ndaki sırayla yürütülür ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup
-onay beklenir. **Açık:**
+Güncel iş listesi yerel (takipsiz) `en-son-yeniyol-haritam.md` dosyasındadır (varsa önce onu okuyun); K16–K23 şartnameleri
+ve eski kullanıcı kararları yerel `YOL_HARITASI.md` içindedir. Dosyalar yoksa bu liste ve `docs/KULLANICI_KILAVUZU.md`
+"Doğrulanmış durum ve açık işler" yeterlidir. **Tamamlanan (2026-12-30 itibarıyla):** K01–K19, K21–K23 ve 2026-12-30
+incelemesinin Y01–Y06 kalemleri (PR 95–99); K20'de yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden
+başlatılmaz; hepsi kullanıcı kararı ya da hazırlığı bekler. Yeni iş seçilirse CLAUDE.md "Git akışı"ndaki sırayla yürütülür
+ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup onay beklenir. **Açık:**
 
+- **Y07** yük altında zaman aşımına düşen testler (alt süreç başlatanlar; 30 sn'lik OpenCode başlatma sınırı).
+- **Y09** GitHub ayarları (kullanıcı yapar): `main` dal koruması, Dependabot güvenlik uyarıları.
+- **Arka plan görevi:** OpenCode görevi tek HTTP isteğidir, bağlantı koparsa iptal olur; arka plana taşımak ertelendi
+  (kullanıcı kararı, 2026-12-30: önce yalnız süre uyumu).
 - **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run` yalnız `verify` işinde koşar,
-  `id-token: write` ve `npm-publish` ortamı yalnız gerçek yayında çalışan `publish` işinde). Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
+  `id-token: write` ve `npm-publish` ortamı yalnız gerçek yayında çalışan `publish` işinde). Deneme koşusu 2026-12-06'da geçti. Gerçek yayın **kullanıcı kararı** ve npm/GitHub tarafı hazırlığı ister; iş akışını kendiliğinden
   `dry_run: false` ile tetiklemeyin. Destek politikası ("1.x.x desteklenir") 2.0 gerçekten yayımlanınca güncellenir.
 - **Canlı Proje Asistanı/OpenCode:** 2026-11-29'da tek soru ve tek sentetik görev; 2026-12-05'te bu deponun klonunda bir
   kaynaklı sohbet sorusu ve bir OpenCode `plan` görevi (7 istek, ~162 bin giriş token) denendi; bulunan getirme hatası (adıyla anılan
@@ -161,8 +165,13 @@ onay beklenir. **Açık:**
   en az 12 karakter, `trustProxy` varsayılan kapalı, hedef `.env.example` parolası yalnız 12+ karakter ve yer tutucu değilse
   kullanılır — 2026-12-05); çelişen bir değişiklik yapmadan önce kılavuzun değişiklik özetine bakın.
 
-### Yapılan işlerden bilinmesi gerekenler (2026-11-27/29)
+### Yapılan işlerden bilinmesi gerekenler
 
+- **Y02** süre: `GET /project` → `timeouts: {opencodeMs, graphifyMs}`; `public/project-ui.js` (`waitFor`) bu süre + 60 sn bekler.
+  Diğer isteklerin 330 sn varsayılanı `public/llm-ui.js` `request()` içindedir.
+- **Y03** süre bütçesi: her profil kendi `timeoutMs` süresiyle denenir, toplam 300 sn'yi aşmaz (kullanıcı kararı, 2026-12-30).
+- **Y05** sohbet boyutu: `MAX_SESSION_BYTES` (220000) hem `src/assistant/history.js` hem `public/assistant-history-ui.js`
+  içindedir; birlikte değiştirilir.
 - **K16** sohbet geçmişi/görev kaydı: `.assistant.enc` ve `.tasks.enc` yalnız kimlik dizini, kayıtlar
   `<dosya>.sessions/<kapsam özeti>/<kimlik>.enc`; dizin yazımın tamamlanma noktasıdır, kapsam sonucu dizin kimliğiyle
   önbelleğe alınır (`src/store/assistantHistory.js`, `updateOne`/`applySession`). 50 × 200 KiB'de tek sohbet kaydı ≈ 190–240 ms
