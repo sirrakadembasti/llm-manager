@@ -243,7 +243,7 @@ for (const transport of ['openai', 'google'])
     assert.equal(completions[0][1].code, 'LLM_CONTENT_FILTERED');
   });
 
-test('single timeout budget spans retry and fallback before first output', async t => {
+test('a fallback profile runs on its own timeout budget, not on the primary one', async t => {
   let calls = 0;
   const signals = [];
   // Model a delayed outer timeout notification. The retry helper's own deadline
@@ -262,8 +262,8 @@ test('single timeout budget spans retry and fallback before first output', async
   const { manager, records, events } = managerFixture(t, {
     retry: { attempts: 1, baseMs: 0, maxMs: 0 },
     store: {
-      getActive: async () => ({ ...profile, timeoutMs: 5000, fallbackProfileIds: ['fallback'] }),
-      get: async () => ({ ...profile, id: 'fallback', timeoutMs: 10000 })
+      getActive: async () => ({ ...profile, timeoutMs: 10000, fallbackProfileIds: ['fallback'] }),
+      get: async () => ({ ...profile, id: 'fallback', timeoutMs: 5000 })
     }
   });
   const start = Date.now();
@@ -275,11 +275,58 @@ test('single timeout budget spans retry and fallback before first output', async
     clearInterval(keepAlive);
   }
   assert.equal(calls, 3);
-  assert.ok(Date.now() - start < 8000, 'fallback must retain the primary five-second budget');
+  assert.ok(Date.now() - start < 8000, 'fallback must stop at its own five-second limit');
   assert.equal(signals.at(-1).aborted, true, 'the active upstream must be cancelled before timeout returns');
   assert.equal(records.length, 1);
   assert.equal(records[0].code, 'LLM_TIMEOUT');
   assert.equal(events.filter(([name]) => name === 'chat.completed')[0][1].code, 'LLM_TIMEOUT');
+});
+
+test('a primary profile that times out hands over to its fallback unless the caller set a total limit', async t => {
+  const called = [];
+  const hangs = ({ id, signal }) => {
+    called.push(id);
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  };
+  const { manager, records, events } = managerFixture(t, {
+    retry: false,
+    generate: async (_, options) => (options.id === 'fallback' ? 'yedek' : hangs(options)),
+    generateStream: async function* (_, options) {
+      if (options.id !== 'fallback') await hangs(options);
+      yield { type: 'delta', text: 'yedek' };
+      yield { type: 'done' };
+    },
+    store: {
+      getActive: async () => null,
+      get: async id =>
+        id === 'fallback'
+          ? { ...profile, id }
+          : { ...profile, id, timeoutMs: id === 'limited' ? 120000 : 5000, fallbackProfileIds: ['fallback'] }
+    }
+  });
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    const [json, chunks] = await Promise.all([
+      manager.ask('hello', { profileId: 'json', raw: true }),
+      collect(manager.stream('hello', { profileId: 'stream' })),
+      assert.rejects(manager.ask('hello', { profileId: 'limited', timeoutMs: 5000 }), { code: 'LLM_TIMEOUT' })
+    ]);
+    assert.equal(json.content, 'yedek');
+    assert.equal(json.profileId, 'fallback');
+    assert.equal(json.fallbackUsed, true);
+    assert.equal(chunks.at(-1).profileId, 'fallback');
+    assert.equal(chunks.at(-1).fallbackUsed, true);
+  } finally {
+    clearInterval(keepAlive);
+  }
+  assert.deepEqual(called.sort(), ['json', 'limited', 'stream']);
+  // Çağıranın verdiği timeoutMs toplam sınırdır: süre bitince denenmeyen yedek ne günlüğe ne kullanıma yazılır.
+  assert.deepEqual(records.map(({ profileId, code }) => `${profileId}:${code}`).sort(), [
+    'fallback:OK',
+    'fallback:OK',
+    'limited:LLM_TIMEOUT'
+  ]);
+  assert.equal(events.filter(([name]) => name === 'chat.fallback').length, 2);
 });
 
 test('stream retry disposes failed attempts and consumer return disposes the active iterator', async t => {
