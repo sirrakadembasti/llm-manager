@@ -125,6 +125,7 @@ test('MiMo test-policy hint follows provider switches and remains scoped after T
   {
     const { element, translated, run } = ui();
     const hint = translated('form.thinking_hint');
+    run(`catalog = ${fs.readFileSync('src/catalog/providers.json', 'utf8')}.providers`);
     for (const provider of [
       'xiaomi_mimo',
       'google',
@@ -134,6 +135,8 @@ test('MiMo test-policy hint follows provider switches and remains scoped after T
       'deepseek',
       'openrouter',
       'groq',
+      'xai',
+      'kimi',
       'custom',
       'xiaomi_mimo'
     ]) {
@@ -152,6 +155,33 @@ test('MiMo test-policy hint follows provider switches and remains scoped after T
     assert.equal(element('thinking-field').hidden, false, 'catalog reasoning capability remains supported');
     assert.equal(hint.hidden, true);
   }
+});
+test('changing the provider resets the thinking mode while editing keeps the saved value', () => {
+  const { element, run } = ui();
+  run(`catalog = ${fs.readFileSync('src/catalog/providers.json', 'utf8')}.providers`);
+  element('provider').value = 'openai';
+  element('thinking').value = 'disabled';
+  element('provider').value = 'custom';
+  run('providerDefaults()');
+  assert.equal(element('thinking-field').hidden, true);
+  assert.equal(element('thinking').value, 'auto', 'gizlenen alanda önceki sağlayıcının değeri kalmamalı');
+  // API ile verilmiş değer, alan gizli olsa da düzenlemede sessizce değişmez.
+  run(
+    `editProfile({id:'a', name:'A', provider:'custom', model:'m', baseURL:'https://example.com', thinking:'enabled'})`
+  );
+  assert.equal(element('thinking').value, 'enabled');
+});
+test('refreshing the list keeps the revision the form was opened with', async () => {
+  const { run } = ui();
+  run(`
+    const row = revision => ({id:'a', name:'A', provider:'custom', model:'m', baseURL:'https://example.com', revision});
+    render = () => {};
+    request = async path => (path === '/profiles' ? { profiles: [row('r2')], activeId: null } : {});
+    editProfile(row('r1'));
+  `);
+  await run('loadProfiles()');
+  assert.equal(run('profiles[0].revision'), 'r2');
+  assert.equal(run('editingRevision'), 'r1', 'form eski alanları gösterirken yeni revizyonu üstlenmemeli');
 });
 test('fallback selector restores edit selection, excludes self, and preserves clone configuration without secrets', () => {
   const { element, run } = ui();
