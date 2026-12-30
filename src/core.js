@@ -53,6 +53,10 @@ export {
   redact,
   sanitizeRequestId
 };
+// Yedek zincirinin toplam sınırı: tek profil için izin verilen en uzun süre (arayüz ve istemciler 330 sn bekler).
+const MAX_CHAT_TOTAL_MS = 300000;
+// Bundan az süre kaldıysa yedek başlatılmaz; başlatılsa hemen zaman aşımına uğrardı.
+const MIN_FALLBACK_MS = 1000;
 export const CSRF_HEADER = 'X-LLM-CSRF';
 export const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
@@ -620,10 +624,16 @@ export function createLLMManager({
         if (body?.responseFormat !== undefined) overrides.responseFormat = body.responseFormat;
       }
       if (purpose !== undefined) overrides.purpose = purpose;
-      const timeoutBudget = resolveRuntimeOptions(profile, overrides).timeoutMs;
-      const budgetSignal = AbortSignal.timeout(timeoutBudget);
-      const requestSignal =
-        body?.signal instanceof AbortSignal ? AbortSignal.any([body.signal, budgetSignal]) : budgetSignal;
+      // Her profil kendi süresini kullanır (tekrarlar dahil); çağıranın verdiği timeoutMs ise bütün zincirin sınırıdır.
+      const primaryTimeoutMs = resolveRuntimeOptions(profile, overrides).timeoutMs;
+      const totalBudgetMs = overrides.timeoutMs === undefined ? MAX_CHAT_TOTAL_MS : primaryTimeoutMs;
+      const remainingMs = () => Math.max(0, totalBudgetMs - (Date.now() - start));
+      const callerSignal = body?.signal instanceof AbortSignal ? body.signal : null;
+      const startBudget = candidate => {
+        const deadlineMs = Math.min(resolveRuntimeOptions(candidate, overrides).timeoutMs, remainingMs());
+        const deadline = AbortSignal.timeout(deadlineMs);
+        return { deadlineMs, signal: callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline };
+      };
 
       const candidateProfiles = [profile];
       if (Array.isArray(profile.fallbackProfileIds) && profile.fallbackProfileIds.length > 0) {
@@ -643,14 +653,18 @@ export function createLLMManager({
         ...networkOptions,
         ...extra
       });
-      const withRetry = operation =>
+      const withRetry = (operation, budget) =>
         executeWithRetry(operation, {
           attempts: retryPolicy ? (retryPolicy.attempts ?? 2) : 0,
           baseMs: retryPolicy?.baseMs ?? 500,
           maxMs: retryPolicy?.maxMs ?? 4000,
-          deadlineMs: Math.max(0, timeoutBudget - (Date.now() - start)),
-          signal: requestSignal
+          ...budget
         });
+      const canFallBack = (index, classified) =>
+        classified.retryable &&
+        index < candidateProfiles.length - 1 &&
+        !callerSignal?.aborted &&
+        remainingMs() >= MIN_FALLBACK_MS;
       const logFallback = (failedProfile, nextProfile, classified) =>
         logger.warn('chat.fallback', {
           requestId,
@@ -668,10 +682,13 @@ export function createLLMManager({
           let completionCode = ErrorCodes.LLM_ABORTED;
           let currentProfile = profile;
           let isFallback = false;
+          let requestSignal = callerSignal;
           try {
             for (let pIdx = 0; pIdx < candidateProfiles.length; pIdx++) {
               currentProfile = candidateProfiles[pIdx];
               isFallback = pIdx > 0;
+              const budget = startBudget(currentProfile);
+              requestSignal = budget.signal;
               const options = profileOptions(currentProfile, { signal: requestSignal });
 
               try {
@@ -688,7 +705,7 @@ export function createLLMManager({
                     await streamIterator.return?.();
                     throw error;
                   }
-                });
+                }, budget);
 
                 finalStreamUsage = null;
                 try {
@@ -734,14 +751,7 @@ export function createLLMManager({
                 lastStreamError = err;
                 if (err?.usage) finalStreamUsage = safeUsage(err.usage);
                 const classified = classifyLLMError(err);
-                if (
-                  requestSignal.aborted ||
-                  yieldedAny ||
-                  !classified.retryable ||
-                  pIdx === candidateProfiles.length - 1
-                ) {
-                  throw err;
-                }
+                if (yieldedAny || !canFallBack(pIdx, classified)) throw err;
                 logFallback(currentProfile, candidateProfiles[pIdx + 1], classified);
               }
             }
@@ -750,7 +760,7 @@ export function createLLMManager({
             completionCode = classifyLLMError(error).code;
             throw error;
           } finally {
-            if (requestSignal.aborted) {
+            if (requestSignal?.aborted) {
               completionCode =
                 requestSignal.reason?.name === 'TimeoutError' ? ErrorCodes.LLM_TIMEOUT : ErrorCodes.LLM_ABORTED;
             }
@@ -802,7 +812,7 @@ export function createLLMManager({
             });
           };
 
-          const responseResult = await withRetry(executeOnce);
+          const responseResult = await withRetry(executeOnce, startBudget(currentProfile));
 
           const content = typeof responseResult === 'string' ? responseResult : responseResult?.content;
           const finishReason = typeof responseResult === 'object' ? responseResult?.finishReason : 'stop';
@@ -853,9 +863,7 @@ export function createLLMManager({
         } catch (err) {
           lastError = err;
           const classified = classifyLLMError(err);
-          if (!classified.retryable || pIdx === candidateProfiles.length - 1) {
-            throw err;
-          }
+          if (!canFallBack(pIdx, classified)) throw err;
           logFallback(currentProfile, candidateProfiles[pIdx + 1], classified);
         }
       }
