@@ -84,6 +84,8 @@ export function withFileLockSync(lockPath, fn, { timeoutMs = 5000, retryInterval
         continue;
       }
       if (err.code === 'EEXIST') {
+        // Kilit görülebiliyor: önceki ret geçiciydi, yeni retler baştan sayılır.
+        Object.assign(accessRetry, { attempts: 0, error: null });
         if (handleStaleLock(lockPath)) {
           continue;
         }
@@ -139,6 +141,8 @@ export async function withFileLock(lockPath, fn, { timeoutMs = 5000, retryInterv
         continue;
       }
       if (err.code === 'EEXIST') {
+        // Kilit görülebiliyor: önceki ret geçiciydi, yeni retler baştan sayılır.
+        Object.assign(accessRetry, { attempts: 0, error: null });
         if (await handleStaleLockAsync(lockPath)) {
           continue;
         }

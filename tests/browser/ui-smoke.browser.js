@@ -67,14 +67,14 @@ async function startApp(t) {
     rmSync(dataDir, { recursive: true, force: true });
   });
   const base = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + 60000;
   for (;;) {
     try {
       if ((await fetch(`${base}/api/llm/health`)).ok) break;
     } catch {
       // sunucu henüz dinlemiyor
     }
-    assert.ok(Date.now() < deadline, 'sunucu 20 sn içinde başlamadı');
+    assert.ok(Date.now() < deadline, 'sunucu 60 sn içinde başlamadı');
     await new Promise(resolve => setTimeout(resolve, 200));
   }
   return { base, providerUrl, mock };

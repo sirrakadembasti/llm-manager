@@ -61,6 +61,20 @@ for (const [mode, acquire, boundary, method] of [
     });
   }
 
+  test(`Windows ${mode} short denials while another owner holds the lock do not add up to a failure`, async t => {
+    const { lockPath } = fixture(t);
+    const original = boundary[method];
+    let attempts = 0;
+    t.mock.method(boundary, method, function (...args) {
+      // Sahibi kilidi bırakıp yeniden alırken: her reddin ardından dosya yine okunabilir durumda.
+      if (args[0] === lockPath && ++attempts <= 12)
+        throw Object.assign(new Error('Geçici durum.'), { code: attempts % 2 ? 'EPERM' : 'EEXIST' });
+      return Reflect.apply(original, this, args);
+    });
+    assert.equal(await acquire(lockPath, () => 'completed', { retryIntervalMs: 1 }), 'completed');
+    assert.equal(attempts, 13);
+  });
+
   test(`Windows ${mode} access retry obeys the acquisition deadline`, async t => {
     const { lockPath } = fixture(t);
     const error = Object.assign(new Error('Erişim reddedildi.'), { code: 'EPERM' });

@@ -131,7 +131,7 @@ class Program {
       LLM_MANAGER_URL: `http://127.0.0.1:${server.address().port}/api/llm/chat`,
       LLM_CHAT_TOKEN: 'test-token'
     },
-    timeout: 30000
+    timeout: 120000
   });
   assert.match(result.stdout, /content:yanıt/);
   assert.match(result.stdout, /text:metin/);

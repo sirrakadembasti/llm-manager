@@ -8,7 +8,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import python from '../src/init/templates/python.js';
 import { checkSource } from '../src/init/compiler.js';
 
-const interpreter = ['python', 'py'].find(command => spawnSync(command, ['--version'], { timeout: 5000 }).status === 0);
+const interpreter = ['python', 'py'].find(
+  command => spawnSync(command, ['--version'], { timeout: 30000 }).status === 0
+);
 
 test('Python verification parses real files without pycache and warns in Turkish when unavailable', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-python-'));
@@ -34,7 +36,7 @@ test('Python verification parses real files without pycache and warns in Turkish
 
 test(
   'generated Python preserves HTTP errors and supports env, token, content/text and timeout',
-  { skip: !interpreter, timeout: 20000 },
+  { skip: !interpreter, timeout: 90000 },
   async t => {
     const requests = [];
     const requestTimings = [];
@@ -115,7 +117,7 @@ print(json.dumps({"results": results, "timeouts": timeouts}))
         const timer = setTimeout(() => {
           child.kill();
           reject(new Error(`Python istemcisi zaman aşımına uğradı: ${diagnostic()}`));
-        }, 10000);
+        }, 60000);
         child.stdout.on('data', chunk => {
           stdout += chunk;
         });

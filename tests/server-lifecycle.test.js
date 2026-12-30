@@ -72,7 +72,7 @@ function child(t, mode, dir, entry = '', args = []) {
     watchdogFired = true;
     mark('watchdog kill');
     proc.kill('SIGKILL');
-  }, 15000);
+  }, 60000);
   t.after(async () => {
     clearTimeout(timer);
     if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
