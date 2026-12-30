@@ -129,6 +129,7 @@
   "dynamic.timeout_invalid": "Zaman sınırı 5000–300000 ms arasında olmalı.",
   "dynamic.tokens_invalid": "Çıktı sınırı 256–32768 token arasında olmalı.",
   "dynamic.profile_key_saved": "Profil ve yeni API anahtarı şifrelenerek kaydedildi. Bağlantıyı sınayıp etkinleştirin.",
+  "dynamic.profile_conflict": "Bu profil siz düzenlerken başka bir oturumda değiştirildi; kaydedilmedi. Formdaki bilgiler duruyor. Güncel kaydı açmak için listede Düzenle düğmesine basın.",
   "dynamic.profile_updated": "Profil güncellendi (mevcut şifreli API anahtarı korundu).",
   "app.home": "← Ana sayfaya dön",
   "app.subtitle": "Sağlayıcı, model ve API anahtarlarını tek yerden yönetin.",

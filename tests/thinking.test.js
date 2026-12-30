@@ -131,7 +131,18 @@ test('YH1-C7: Xiaomi MiMo preserves existing thinking block', () => {
 });
 
 test('YH1-C7: PROVIDERS catalog declares capabilities.thinking: true for supported providers', () => {
-  const supported = ['openai', 'anthropic', 'google', 'qwen', 'xiaomi_mimo', 'deepseek', 'openrouter', 'groq'];
+  const supported = [
+    'openai',
+    'anthropic',
+    'google',
+    'qwen',
+    'xiaomi_mimo',
+    'deepseek',
+    'openrouter',
+    'groq',
+    'xai',
+    'kimi'
+  ];
   for (const id of supported) {
     const p = PROVIDERS.find(prov => prov.id === id);
     assert.ok(p, `Provider ${id} must exist in catalog`);

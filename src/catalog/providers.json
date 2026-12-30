@@ -57,6 +57,9 @@
       "name": "xAI",
       "region": "ABD",
       "transport": "openai",
+      "capabilities": {
+        "thinking": true
+      },
       "baseURL": "https://api.x.ai/v1",
       "models": ["grok-4.7"],
       "tokenField": "max_tokens",
@@ -193,6 +196,9 @@
       "name": "Moonshot Kimi",
       "region": "Çin",
       "transport": "openai",
+      "capabilities": {
+        "thinking": true
+      },
       "baseURL": "https://api.moonshot.ai/v1",
       "endpoints": [
         {

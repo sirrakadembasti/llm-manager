@@ -232,10 +232,7 @@ function populateModels(models) {
 function updateThinking() {
   const providerId = $('provider').value;
   const providerDef = catalog.find(p => p.id === providerId);
-  const canThink =
-    providerDef?.capabilities?.thinking === true ||
-    ['openai', 'anthropic', 'google', 'qwen', 'xiaomi_mimo', 'deepseek', 'openrouter', 'groq'].includes(providerId);
-  $('thinking-field').hidden = !canThink;
+  $('thinking-field').hidden = providerDef?.capabilities?.thinking !== true;
   $('thinking-hint').hidden = providerId !== 'xiaomi_mimo';
 }
 
@@ -358,6 +355,7 @@ function providerDefaults() {
   $('base-url').value = provider?.baseURL || '';
   $('model').value = provider?.models?.[0] || '';
   populateModels(provider?.models);
+  $('thinking').value = 'auto';
   updateThinking();
   serviceChoices();
 
@@ -731,8 +729,8 @@ async function loadProfiles() {
   if (editingProfile) {
     const updated = profiles.find(p => p.id === editingProfile.id);
     if (updated) {
+      // editingRevision ilerletilmez: form eski alanları gösterir, başka oturumun değişikliği kayıtta 409 ile yakalanmalı.
       editingProfile = updated;
-      editingRevision = updated.revision;
       updateApiKeyFieldState();
     }
   }
@@ -841,6 +839,16 @@ async function init() {
         method: id ? 'PUT' : 'POST',
         body: JSON.stringify(input),
         timeoutMs: 30000
+      }).catch(async error => {
+        if (error.code === 'PROFILE_CONFLICT') {
+          error.detail = t(
+            'dynamic.profile_conflict',
+            {},
+            'Bu profil siz düzenlerken başka bir oturumda değiştirildi; kaydedilmedi. Formdaki bilgiler duruyor. Güncel kaydı açmak için listede Düzenle düğmesine basın.'
+          );
+          await loadProfiles().catch(() => {});
+        }
+        throw error;
       });
       profileTestResults.delete(saved.id);
       await loadProfiles();

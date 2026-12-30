@@ -139,3 +139,62 @@ test('browser smoke: the chat list opens and closes on a phone-sized screen', as
   await page.click('#assistant-nav-close');
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
 });
+
+test('browser: a second admin cannot silently overwrite a profile changed in another session', async t => {
+  const browser = await launchBrowser();
+  if (browser.missing) return t.skip(browser.missing);
+  t.after(() => browser.close());
+  const { base } = await startApp(t);
+  const open = async () => {
+    const context = await browser.newContext({ httpCredentials: { username: 'admin', password } });
+    const page = await context.newPage();
+    await page.goto(`${base}/llm`);
+    await page.locator('#provider option[value="custom"]').waitFor({ state: 'attached' });
+    return page;
+  };
+  const card = (page, name) => page.locator('article.card').filter({ has: page.locator('h3', { hasText: name }) });
+  const idle = page => page.locator('#profile-form:not([aria-busy])').waitFor();
+  const save = async page => {
+    await page.locator('#profile-form button[type="submit"]').click();
+    await page.locator('#notification.success, #notification.error').waitFor();
+    await idle(page);
+  };
+
+  const first = await open();
+  for (const name of ['Hedef', 'Diger']) {
+    await first.click('#clear-form');
+    await first.fill('#name', name);
+    await first.selectOption('#provider', 'custom');
+    await first.fill('#base-url', 'https://example.com/v1');
+    await first.fill('#model', 'ilk-model');
+    await first.fill('#api-key', apiKey);
+    await save(first);
+    await card(first, name).waitFor();
+  }
+  await card(first, 'Hedef').getByRole('button', { name: 'Düzenle' }).click();
+  await first.fill('#max-output-tokens', '1000');
+
+  const second = await open();
+  await card(second, 'Hedef').getByRole('button', { name: 'Düzenle' }).click();
+  await second.fill('#model', 'ikinci-model');
+  await save(second);
+  await card(second, 'Hedef').getByText('ikinci-model').waitFor();
+
+  // İlgisiz işlem listeyi yeniler; form hâlâ eski içeriği gösterir.
+  await card(first, 'Diger').getByRole('button', { name: 'Etkinleştir' }).click();
+  await card(first, 'Hedef').getByText('ikinci-model').waitFor();
+  await idle(first);
+  await save(first);
+
+  assert.match(await first.innerText('#notification'), /PROFILE_CONFLICT/);
+  assert.match(await first.innerText('#notification'), /Düzenle/);
+  assert.equal(await first.inputValue('#max-output-tokens'), '1000', 'formdaki değişiklik korunmalı');
+  await card(first, 'Hedef').getByText('ikinci-model').waitFor();
+
+  // Güncel kayıt yeniden açılınca kayıt başarılı olur ve diğer yöneticinin değişikliği kalır.
+  await card(first, 'Hedef').getByRole('button', { name: 'Düzenle' }).click();
+  await first.fill('#max-output-tokens', '1000');
+  await save(first);
+  await first.locator('#notification.success').waitFor();
+  assert.equal(await first.inputValue('#model'), 'ikinci-model');
+});
