@@ -552,10 +552,13 @@ Kökteki async `runInteractiveInit`, `probeAndOpenBrowser`, `initLLMProject`, `v
 | 2026-12-30 yoğun makinede dosya kilidi | Windows'ta depo kilidi beklenirken gelen kısa erişim retleri (`EPERM`/`EACCES`) bütün bekleme boyunca toplanıyor, beşincide kayıt 500 ile düşebiliyordu. Artık kilit yeniden görülebildiğinde sayaç sıfırlanır; kesintisiz ret yine kısa sürede hata verir ve toplam bekleme sınırı değişmedi. Alt süreç başlatan testlerin süre sınırları yavaş makine için uzatıldı (denetledikleri davranış aynı). |
 | 2026-12-31 uzun istek kabulü | Dağıtım kabulü Nginx ve IIS arkasında 150 sn süren isteği dener (`scripts/acceptance/long-request.mjs`, sahte sağlayıcı). GitHub makinelerinde Nginx varsayılanı 60. sn'de 504, IIS/ARR varsayılanı 123. sn'de 502 ile kesti; `proxy_read_timeout 660s` ve ARR `timeout` 00:11:00 ile istek tamamlandı. |
 | 2026-12-31 kilitli sohbet deposu | Sohbet deposu kilidi 5 sn'de alınamazsa yanıt artık `STORE_LOCKED` (409, yeniden denenebilir) olur; önceden anahtar/disk arızası gibi `ASSISTANT_STORE_FAILED` (500) dönüyordu. |
+| 2026-12-31 yarım araç yanıtı | OpenCode görevinde süre dolması veya iptal, sağlayıcı yanıtının ortasına denk gelirse yerel röle bağlantıyı artık her zaman hatayla keser; önceden yarım yanıtı bazen HTTP 200 ile tamamlanmış gibi kapatıyordu. |
 
 ### Doğrulanmış durum ve açık işler
 
-2026-12-31'de uzun istek kabulü ve kilitli sohbet deposu düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **817 test; 815 geçti, 1 başarısız, 1 platform testi atlandı**. Düşen `package-identity` testinde `npm install` 60 sn'yi aştı; dosya tek başına 2/2 geçti. Lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
+2026-12-31'de yarım araç yanıtı düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **818 test; 817 geçti, 0 başarısız, 1 platform testi atlandı**. Lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
+
+Aynı gün daha önce, uzun istek kabulü ve kilitli sohbet deposu düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **817 test; 815 geçti, 1 başarısız, 1 platform testi atlandı**. Düşen `package-identity` testinde `npm install` 60 sn'yi aştı; dosya tek başına 2/2 geçti. Lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
 
 2026-12-30'da dosya kilidi düzeltmesinden sonra Windows'ta (Node 22.23.2) test dosyaları iki paralel parçada koşturuldu: **814 test; 813 geçti, 0 başarısız, 1 platform testi atlandı**; lint, typecheck ve format denetimi geçti, gerçek tarayıcı testi 3/3 geçti.
 
