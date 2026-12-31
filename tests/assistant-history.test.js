@@ -244,7 +244,10 @@ test('missing history encryption key is not regenerated and concurrent managers 
       body: { mode: 'model', title: 'B' }
     })
   ]);
-  assert.ok(results.every(r => r.status === 201));
+  assert.deepEqual(
+    results.map(r => r.body.code ?? r.status),
+    [201, 201]
+  );
   assert.equal((await call('GET')).body.sessions.length, 3);
   const keyPath = path.join(root, 'llm-encryption.key');
   await fs.unlink(keyPath);

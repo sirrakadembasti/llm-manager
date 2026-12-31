@@ -130,11 +130,10 @@ Model listesi veya aile kuralı (`src/catalog/providers.json`) değişecekse sı
 Güncel iş listesi yerel (takipsiz) `en-son-yeniyol-haritam.md` dosyasındadır (varsa önce onu okuyun); K16–K23 şartnameleri
 ve eski kullanıcı kararları yerel `YOL_HARITASI.md` içindedir. Dosyalar yoksa bu liste ve `docs/KULLANICI_KILAVUZU.md`
 "Doğrulanmış durum ve açık işler" yeterlidir. **Tamamlanan (2026-12-30 itibarıyla):** K01–K19, K21–K23 ve 2026-12-30
-incelemesinin Y01–Y06 kalemleri (PR 95–99); K20'de yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden
+incelemesinin Y01–Y08 kalemleri (PR 95–101); K20'de yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden
 başlatılmaz; hepsi kullanıcı kararı ya da hazırlığı bekler. Yeni iş seçilirse CLAUDE.md "Git akışı"ndaki sırayla yürütülür
 ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup onay beklenir. **Açık:**
 
-- **Y07** yük altında zaman aşımına düşen testler (alt süreç başlatanlar; 30 sn'lik OpenCode başlatma sınırı).
 - **Y09** GitHub ayarları (kullanıcı yapar): `main` dal koruması, Dependabot güvenlik uyarıları.
 - **Arka plan görevi:** OpenCode görevi tek HTTP isteğidir, bağlantı koparsa iptal olur; arka plana taşımak ertelendi
   (kullanıcı kararı, 2026-12-30: önce yalnız süre uyumu).
@@ -170,6 +169,8 @@ ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup onay beklenir. **A�
 - **Y02** süre: `GET /project` → `timeouts: {opencodeMs, graphifyMs}`; `public/project-ui.js` (`waitFor`) bu süre + 60 sn bekler.
   Diğer isteklerin 330 sn varsayılanı `public/llm-ui.js` `request()` içindedir.
 - **Y03** süre bütçesi: her profil kendi `timeoutMs` süresiyle denenir, toplam 300 sn'yi aşmaz (kullanıcı kararı, 2026-12-30).
+- **Y07** kilit: Windows'ta geçici `EPERM`/`EACCES` retleri `src/store/fileLock.js` içinde sınırlı denenir; kilit yeniden
+  görülünce (`EEXIST`) sayaç sıfırlanır. OpenCode'un 30 sn başlatma sınırına yalnız gerçek şikâyet olursa dokunulur.
 - **Y05** sohbet boyutu: `MAX_SESSION_BYTES` (220000) hem `src/assistant/history.js` hem `public/assistant-history-ui.js`
   içindedir; birlikte değiştirilir.
 - **K16** sohbet geçmişi/görev kaydı: `.assistant.enc` ve `.tasks.enc` yalnız kimlik dizini, kayıtlar

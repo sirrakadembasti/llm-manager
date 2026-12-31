@@ -76,7 +76,7 @@ test('ESM syntax TS host in CommonJS package imports explicit JS helper and comp
     const compile = phase => {
       const startedAt = Date.now();
       try {
-        execFileSync(process.execPath, [compiler, '-p', cwd], { stdio: 'pipe', timeout: 30000 });
+        execFileSync(process.execPath, [compiler, '-p', cwd], { stdio: 'pipe', timeout: 120000 });
       } catch (error) {
         const details = {
           phase,

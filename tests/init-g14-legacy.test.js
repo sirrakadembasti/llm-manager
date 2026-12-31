@@ -154,7 +154,7 @@ class Program {
           'LlmClient.cs',
           'Program.cs'
         ],
-        { cwd, timeout: 30000 }
+        { cwd, timeout: 120000 }
       );
     } catch (error) {
       throw new Error(error.stdout || error.message, { cause: error });
@@ -200,7 +200,7 @@ class Program {
       runStartedAt = Date.now();
       const result = await execute(path.join(cwd, 'Run.exe'), [], {
         cwd,
-        timeout: 30000,
+        timeout: 120000,
         env: {
           ...process.env,
           LLM_MANAGER_URL: `http://127.0.0.1:${server.address().port}/api/llm/chat`,

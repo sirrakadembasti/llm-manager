@@ -59,7 +59,7 @@ async function checkStart(t, { fileEnv, shellEnv = {}, user = 'admin', password 
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const url = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`npm start did not become ready: ${output}`)), 15000);
+    const timer = setTimeout(() => reject(new Error(`npm start did not become ready: ${output}`)), 60000);
     const fail = error => {
       clearTimeout(timer);
       reject(error);

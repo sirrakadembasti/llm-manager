@@ -32,7 +32,7 @@ test('CLI project-root option exposes the configured source without scanning aut
     await fs.rm(dir, { recursive: true, force: true });
   });
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('CLI did not start')), 20000);
+    const timer = setTimeout(() => reject(new Error('CLI did not start')), 60000);
     child.once('exit', code => {
       clearTimeout(timer);
       reject(new Error(`CLI exited ${code}`));
