@@ -5,10 +5,12 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import http from 'node:http';
 import { createServer } from 'node:net';
 
 const root = join(import.meta.dirname, '..');
 const checkScript = join(root, 'scripts', 'acceptance', 'deploy-check.mjs');
+const longScript = join(root, 'scripts', 'acceptance', 'long-request.mjs');
 const run = promisify(execFile);
 const password = 'kabul-test-parolasi';
 
@@ -26,7 +28,11 @@ async function startServer(port, dataDir, extra = []) {
   const child = spawn(
     process.execPath,
     [join(root, 'bin', 'llm-manager.js'), '--port', String(port), '--data-dir', dataDir, ...extra],
-    { cwd: dataDir, env: { ...process.env, LLM_ADMIN_PASSWORD: password }, stdio: 'ignore' }
+    {
+      cwd: dataDir,
+      env: { ...process.env, LLM_ADMIN_PASSWORD: password, LLM_ALLOW_LOCAL_HTTP: 'true' },
+      stdio: 'ignore'
+    }
   );
   return child;
 }
@@ -122,4 +128,56 @@ test('deployment acceptance runs the services behind Nginx and IIS with LLM_TRUS
   // Docker işi doğrudan yayımlanır, ters vekil yoktur: güven açılmaz.
   const docker = workflow.split(/^ {2}linux-service:/m)[0];
   assert.doesNotMatch(docker, /LLM_TRUST_PROXY/);
+});
+
+test('long request script tells a proxy that waits from one that cuts the request', async t => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'llm-deploy-long-'));
+  const port = await freePort();
+  const server = await startServer(port, dataDir);
+  // Yanıt gelmeden 1,5 sn sonra kesen ters vekil: Nginx'in 504 davranışının küçük örneği.
+  const proxy = http.createServer((req, res) => {
+    const upstream = http.request({ port, host: '127.0.0.1', path: req.url, method: req.method, headers: req.headers });
+    const timer = setTimeout(() => {
+      upstream.destroy();
+      res.writeHead(504).end();
+    }, 1500);
+    upstream.on('error', () => {});
+    upstream.on('response', reply => {
+      clearTimeout(timer);
+      res.writeHead(reply.statusCode, reply.headers);
+      reply.pipe(res);
+    });
+    req.pipe(upstream);
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    proxy.closeAllConnections();
+    proxy.close();
+    await stopServer(server);
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  const direct = `http://127.0.0.1:${port}`;
+  const cutting = `http://127.0.0.1:${proxy.address().port}`;
+  const long = (base, expected) =>
+    run(process.execPath, [longScript, '--base', base, '--delay', '4', '--expect', expected], {
+      env: { ...process.env, LLM_ADMIN_PASSWORD: password }
+    });
+  await check(direct, 'create');
+  assert.match((await long(direct, 'ok')).stdout, /UZUN İSTEK TAMAM \(ok\)/);
+  assert.match((await long(cutting, 'cut')).stdout, /UZUN İSTEK TAMAM \(cut\)/);
+  await assert.rejects(long(cutting, 'ok'), error => /HTTP 504/.test(error.stdout));
+});
+
+test('deployment acceptance proves the documented proxy timeouts on Nginx and IIS', () => {
+  const workflow = readFileSync(join(root, '.github', 'workflows', 'deploy-acceptance.yml'), 'utf8');
+  const guide = readFileSync(join(root, 'docs', 'KULLANICI_KILAVUZU.md'), 'utf8');
+  for (const setting of ['proxy_read_timeout 660s;', '/timeout:00:11:00']) {
+    assert.ok(workflow.includes(setting), `iş akışı ${setting} ayarını sınamalı`);
+    assert.ok(guide.includes(setting), `kılavuz ${setting} ayarını vermeli`);
+  }
+  const jobs = workflow.split(/^ {2}windows-iis:/m);
+  for (const job of jobs) {
+    assert.match(job, /long-request\.mjs[^\n]*--expect cut/);
+    assert.match(job, /long-request\.mjs[^\n]*--expect ok/);
+  }
 });

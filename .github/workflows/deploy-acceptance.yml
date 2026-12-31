@@ -203,6 +203,21 @@ jobs:
           sudo systemctl start llm-manager
           node scripts/acceptance/deploy-check.mjs --base https://llm.kabul.test --ca kabul/ca.pem --phase verify
 
+      # Sahte ve yavaş sağlayıcı aynı makinede çalışır; yerel HTTP izni yalnız bu denemeler için açılır.
+      - name: Nginx varsayılanı 60 sn'den uzun isteği keser
+        run: |
+          echo 'LLM_ALLOW_LOCAL_HTTP=true' | sudo tee -a /etc/llm-manager.env > /dev/null
+          sudo systemctl restart llm-manager
+          node scripts/acceptance/deploy-check.mjs --base https://llm.kabul.test --ca kabul/ca.pem --phase verify
+          node scripts/acceptance/long-request.mjs --base https://llm.kabul.test --ca kabul/ca.pem --delay 150 --expect cut
+
+      - name: Kılavuzdaki proxy_read_timeout ile uzun istek tamamlanır
+        run: |
+          sudo sed -i 's|proxy_buffering off;|proxy_buffering off; proxy_read_timeout 660s;|' /etc/nginx/conf.d/llm-kabul.conf
+          sudo nginx -t
+          sudo systemctl reload nginx
+          node scripts/acceptance/long-request.mjs --base https://llm.kabul.test --ca kabul/ca.pem --delay 150 --expect ok
+
       - name: Servis ve Nginx günlükleri
         if: ${{ always() }}
         run: |
@@ -308,6 +323,21 @@ jobs:
           $new = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object CommandLine -like '*llm-manager.js*'
           if (-not $new -or $new.ProcessId -eq $old.ProcessId) { throw 'Servis yeniden başlamadı' }
           node scripts/acceptance/deploy-check.mjs --base https://llm.kabul.test --ca kabul-ca.pem --phase verify
+
+      - name: ARR varsayılanı uzun isteği keser
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          nssm set LLMManager AppEnvironmentExtra "LLM_ADMIN_PASSWORD=$env:LLM_ADMIN_PASSWORD" "LLM_TRUST_PROXY=1" "LLM_ALLOW_LOCAL_HTTP=true"
+          Restart-Service LLMManager
+          & "$env:windir\System32\inetsrv\appcmd.exe" list config -section:system.webServer/proxy
+          node scripts/acceptance/deploy-check.mjs --base https://llm.kabul.test --ca kabul-ca.pem --phase verify
+          node scripts/acceptance/long-request.mjs --base https://llm.kabul.test --ca kabul-ca.pem --delay 150 --expect cut
+
+      - name: Kılavuzdaki ARR süresiyle uzun istek tamamlanır
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          & "$env:windir\System32\inetsrv\appcmd.exe" set config -section:system.webServer/proxy /timeout:00:11:00 /commit:apphost
+          node scripts/acceptance/long-request.mjs --base https://llm.kabul.test --ca kabul-ca.pem --delay 150 --expect ok
 
       - name: Servis günlükleri
         if: ${{ always() }}

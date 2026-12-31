@@ -229,7 +229,7 @@ export function createAssistantHistory({ storage, project }) {
         });
         return { status: method === 'POST' ? 201 : 200, body: saved };
       } catch (error) {
-        const known = error.code?.startsWith('ASSISTANT_');
+        const known = error.code === 'STORE_LOCKED' || error.code?.startsWith('ASSISTANT_');
         return {
           status: known ? error.status || 400 : 500,
           body: {

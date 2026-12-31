@@ -573,3 +573,15 @@ test('a chat over the total size limit is refused with its own code and keeps th
   assert.match(refused.body.error, /Yeni sohbet/);
   assert.equal((await call('GET', '/' + session.id)).body.revision, session.revision);
 });
+
+test('a busy history store is reported as locked and retryable, not as a broken key or disk', async t => {
+  const { root, call } = await fixture(t);
+  assert.equal((await call('POST', '', { mode: 'model' })).status, 201);
+  const lockPath = path.join(root, 'llm-profiles.json.assistant.enc.lock');
+  await fs.writeFile(lockPath, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+  const busy = await call('POST', '', { mode: 'model' });
+  assert.deepEqual([busy.status, busy.body.code], [409, 'STORE_LOCKED']);
+  assert.match(busy.body.error, /kilitli/);
+  await fs.unlink(lockPath);
+  assert.equal((await call('POST', '', { mode: 'model' })).status, 201);
+});
