@@ -130,11 +130,10 @@ Model listesi veya aile kuralı (`src/catalog/providers.json`) değişecekse sı
 Güncel iş listesi yerel (takipsiz) `en-son-yeniyol-haritam.md` dosyasındadır (varsa önce onu okuyun); K16–K23 şartnameleri
 ve eski kullanıcı kararları yerel `YOL_HARITASI.md` içindedir. Dosyalar yoksa bu liste ve `docs/KULLANICI_KILAVUZU.md`
 "Doğrulanmış durum ve açık işler" yeterlidir. **Tamamlanan (2026-12-30 itibarıyla):** K01–K19, K21–K23 ve 2026-12-30
-incelemesinin Y01–Y08 kalemleri (PR 95–101); K20'de yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden
+incelemesinin Y01–Y09 kalemleri (PR 95–102 ve GitHub ayarları); K20'de yalnız yayın iş akışı hazır. Aşağıdakilerin hiçbiri kendiliğinden
 başlatılmaz; hepsi kullanıcı kararı ya da hazırlığı bekler. Yeni iş seçilirse CLAUDE.md "Git akışı"ndaki sırayla yürütülür
 ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup onay beklenir. **Açık:**
 
-- **Y09** GitHub ayarları (kullanıcı yapar): `main` dal koruması, Dependabot güvenlik uyarıları.
 - **Arka plan görevi:** OpenCode görevi tek HTTP isteğidir, bağlantı koparsa iptal olur; arka plana taşımak ertelendi
   (kullanıcı kararı, 2026-12-30: önce yalnız süre uyumu).
 - **K20** npm yayını: `.github/workflows/publish.yml` eklendi (yalnız elle, varsayılan `dry_run` yalnız `verify` işinde koşar,
@@ -211,16 +210,17 @@ ve "Tasarım gerekli" kalemlerde önce yazılı plan sunulup onay beklenir. **A�
 
 - `main`'e doğrudan commit atılmaz; her iş ayrı dalda (`fix/...`, `feat/...`, `docs/...`) yapılır, PR ile
   birleştirilir. Commit ve push yalnız kullanıcı isteyince yapılır. Yerel doğrulama (lint, typecheck, format,
-  tam seri test) her iki iş sınıfında da commit öncesi yapılır; PR'ın ve CI'ın ne kadar bekleneceği iş sınıfına
-  bağlıdır:
+  tam seri test) her iki iş sınıfında da commit öncesi yapılır.
+- `main` GitHub'da korumalıdır (2026-12-31, kullanıcı onayıyla; yöneticiler dahil): PR ve altı CI işinin geçmesi zorunlu,
+  onaylayan kişi gerekmez, zorla gönderme ve silme kapalı. İş adları (`test (ubuntu-latest, 22.x)` …) kurala yazılıdır:
+  `ci.yml` matrisi değişirse koruma kuralı da güncellenmelidir, yoksa PR'lar birleşemez. İki iş sınıfında da birleştirme
+  altı işin geçmesini bekler; kuralı aşmak için koruma kapatılmaz:
   - **Çekirdek iş** (`src/`, `bin/`, `types/`, `scripts/`, `.github/`, bağımlılıklar; güvenlik, gizlilik, yol,
     dosya sistemi, süreç ve CLI gibi platforma duyarlı kod): dal → push → PR → altı CI işinin bitmesi beklenir,
     sonuç (geçti/kaldı ve nedeni) raporlanır → kullanıcı onayıyla birleştirilir. Platform farklarını (ör. macOS
     `realpath`) yalnız CI yakalar.
   - **Küçük iş** (yalnız Markdown belge, yalnız test, kod davranışını değiştirmeyen yazım/yorum düzeltmesi):
-    dal → push → PR yine açılır, ama CI'ın bitmesi beklenmez; kullanıcı onayıyla hemen birleştirilebilir, CI
-    arka planda koşar ve düşerse bildirilir. Doğrudan `main`'e commit yine yapılmaz; yalnız kullanıcı o iş için
-    açıkça isterse yapılır. Genel "PR sonrası CI takibi" kuralının bu depodaki istisnası budur.
+    dal → push → PR yine açılır; birleştirme onayı CI bitmeden alınabilir, birleştirme altı iş geçince yapılır.
   - İş sınıfından emin değilseniz çekirdek iş sayın. Bir iş hem kod hem belge içeriyorsa çekirdektir.
   - Push, iş bitince tek seferde yapılır (her commit'te değil); dal GitHub'a gitmeden CI, PR ve yedek olmaz.
 - Commit mesajı: Conventional Commits + Türkçe açıklama, ör. `fix(project): sır filtresindeki yanlış alarmları gider`.
