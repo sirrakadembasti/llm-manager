@@ -102,7 +102,7 @@ test('project relay applies a per-session request budget', async t => {
   assert.equal((await send()).status, 429);
 });
 
-async function streamSetup(t, handler) {
+async function streamSetup(t, handler, extra = {}) {
   const upstream = http.createServer((req, res) => {
     req.resume();
     req.on('end', () => handler(req, res));
@@ -121,7 +121,7 @@ async function streamSetup(t, handler) {
     timeoutMs: 10000,
     maxOutputTokens: 512
   };
-  const relay = await createProjectRelay({ profile, networkOptions: { allowLocalHttp: true, proxyUrl: '' } });
+  const relay = await createProjectRelay({ profile, networkOptions: { allowLocalHttp: true, proxyUrl: '' }, ...extra });
   t.after(() => relay.close());
   const post = () =>
     fetch(relay.baseURL + '/chat/completions', {
@@ -171,4 +171,41 @@ test('project relay delivers the first chunk before the provider finishes', asyn
   assert.match(Buffer.from(first.value).toString(), /first/);
   finish();
   await reader.cancel();
+});
+
+test('project relay never ends a response cleanly when it is aborted midway', async t => {
+  const abort = new AbortController();
+  // İptal tam ikinci parça röleye teslim edilirken gelir (süre dolmasının yanıt ortasına denk gelmesi).
+  const Original = globalThis.TransformStream;
+  t.after(() => (globalThis.TransformStream = Original));
+  let delivered = 0;
+  globalThis.TransformStream = class extends Original {
+    constructor(transformer, ...rest) {
+      super(
+        {
+          transform(chunk, controller) {
+            transformer.transform(chunk, controller);
+            if (++delivered === 2) abort.abort();
+          }
+        },
+        ...rest
+      );
+    }
+  };
+  const { post } = await streamSetup(
+    t,
+    async (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      for (let i = 0; i < 4; i++) {
+        res.write(Buffer.alloc(1024, 'a'));
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      res.end();
+    },
+    { signal: abort.signal }
+  );
+  const response = await post();
+  assert.equal(response.status, 200);
+  await assert.rejects(response.arrayBuffer());
+  assert.equal(delivered, 2);
 });

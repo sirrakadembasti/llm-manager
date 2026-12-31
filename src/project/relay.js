@@ -112,7 +112,7 @@ export async function createProjectRelay({ profile, networkOptions = {}, signal,
           res.destroy();
           return;
         }
-        if (combined.aborted) break;
+        combined.throwIfAborted();
         if (!res.write(chunk)) await once(res, 'drain', { signal: combined });
       }
       res.end();
